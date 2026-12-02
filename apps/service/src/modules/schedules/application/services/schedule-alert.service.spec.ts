@@ -149,4 +149,58 @@ describe('ScheduleAlertService', () => {
     expect(scheduleRepository.byId(schedule.id)?.alertStatus).toBe('OVERDUE')
     expect(scheduleRepository.byId(schedule.id)?.lastNotifiedAt).toBeNull()
   })
+
+  it('should retry a notice that failed on the next evaluation', async () => {
+    const { vehicle, schedule } = setup(45_000)
+    notifier.result = 'failed'
+    webhook.result = false
+
+    await sut.evaluate(
+      await scheduleRepository.findAllActiveForSystem(),
+      [vehicle],
+      today
+    )
+
+    notifier.result = 'sent'
+    const retry = await sut.evaluate(
+      await scheduleRepository.findAllActiveForSystem(),
+      [vehicle],
+      today
+    )
+
+    expect(retry).toEqual({ evaluated: 1, changed: 1, notified: 1 })
+    expect(notifier.sent.map(({ payload }) => payload.status)).toEqual([
+      'OVERDUE',
+      'OVERDUE'
+    ])
+    expect(scheduleRepository.byId(schedule.id)?.lastNotifiedAt).not.toBeNull()
+  })
+
+  it('should notify a schedule already saved as due but never notified', async () => {
+    const { vehicle, schedule } = setup(45_000)
+    schedule.evaluate(45_000, today)
+
+    const summary = await sut.evaluate(
+      await scheduleRepository.findAllActiveForSystem(),
+      [vehicle],
+      today
+    )
+
+    expect(summary).toEqual({ evaluated: 1, changed: 1, notified: 1 })
+    expect(notifier.sent[0].payload.status).toBe('OVERDUE')
+  })
+
+  it('should treat a notice from a previous cycle as not sent', async () => {
+    const { vehicle, schedule } = setup(45_000)
+    schedule.evaluate(45_000, today)
+    schedule.markNotified(new Date('2026-01-15T00:00:00Z'))
+
+    const summary = await sut.evaluate(
+      await scheduleRepository.findAllActiveForSystem(),
+      [vehicle],
+      today
+    )
+
+    expect(summary.notified).toBe(1)
+  })
 })

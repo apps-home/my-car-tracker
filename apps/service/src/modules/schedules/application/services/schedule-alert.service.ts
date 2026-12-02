@@ -37,8 +37,10 @@ export interface AlertRunSummary {
 }
 
 /**
- * Reavalia planos e avisa (Novu in-app + webhook do n8n) só quando o status
- * piora: ON_TRACK → DUE_SOON → OVERDUE. O status gravado evita aviso repetido.
+ * Reavalia planos e avisa (Novu in-app + webhook do n8n) quando o status piora:
+ * ON_TRACK → DUE_SOON → OVERDUE. O `lastNotifiedAt` evita aviso repetido; se
+ * nenhum canal entregar, o aviso fica pendente e é tentado de novo na próxima
+ * avaliação (cron diário ou km subindo).
  */
 @Injectable()
 export class ScheduleAlertService {
@@ -69,13 +71,18 @@ export class ScheduleAlertService {
       if (!vehicle?.isActive || !schedule.isActive) continue
 
       const result = schedule.evaluate(vehicle.currentOdometerKm, today)
+      let wasNotified = false
 
-      if (result.worsened && (await this.notify(schedule, vehicle, result))) {
+      if (
+        schedule.hasPendingAlert &&
+        (await this.notify(schedule, vehicle, result))
+      ) {
         schedule.markNotified()
+        wasNotified = true
         notified++
       }
 
-      if (result.changed) {
+      if (result.changed || wasNotified) {
         toSave.push(schedule)
       }
     }

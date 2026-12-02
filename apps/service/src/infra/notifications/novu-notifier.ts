@@ -10,6 +10,17 @@ import {
 import { NOVU_CLIENT, toSubscriberId } from './novu.client'
 
 /**
+ * Tira os campos `null` do payload. O schema do workflow no Novu tipa cada campo
+ * (ex.: `kmRemaining: number`) e rejeita o trigger inteiro com `null`; campo
+ * ausente passa e vira vazio no template. Ex.: plano só por tempo não tem km.
+ */
+function omitNull<T extends Record<string, unknown>>(payload: T) {
+  return Object.fromEntries(
+    Object.entries(payload).filter(([, value]) => value !== null)
+  )
+}
+
+/**
  * Dispara workflows do Novu. Sem `NOVU_SECRET_KEY` vira no-op (`skipped`);
  * falha do Novu vira `failed` com log, sem lançar.
  */
@@ -42,7 +53,7 @@ export class NovuNotifier implements DomainNotifier {
           ...(to.email && { email: to.email }),
           ...(to.name && { firstName: to.name })
         },
-        payload,
+        payload: omitNull(payload),
         ...(transactionId && { transactionId })
       })
 

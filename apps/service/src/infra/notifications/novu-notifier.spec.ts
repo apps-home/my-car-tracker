@@ -33,6 +33,28 @@ describe('NovuNotifier', () => {
     })
   })
 
+  it('should omit null fields that the workflow schema would reject', async () => {
+    const trigger = vi.fn(async () => ({
+      result: { acknowledged: true, status: 'processed' }
+    }))
+
+    await makeNotifier(trigger).send({
+      ...request,
+      payload: {
+        title: 'Palhetas do limpador',
+        daysRemaining: 10,
+        kmRemaining: null,
+        nextDueOdometerKm: null
+      }
+    })
+
+    expect(trigger).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: { title: 'Palhetas do limpador', daysRemaining: 10 }
+      })
+    )
+  })
+
   it('should skip without a Novu client', async () => {
     const result = await new NovuNotifier(null).send(request)
 

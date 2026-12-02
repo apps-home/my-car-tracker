@@ -136,25 +136,47 @@ export class MaintenanceSchedule {
     return true
   }
 
-  /** Avalia o status com o km atual do veículo e o dia de hoje (fuso do usuário) */
+  /**
+   * Avalia o status com o km atual do veículo e o dia de hoje (fuso do usuário).
+   * Quando o status piora ou volta a ficar em dia, o aviso anterior deixa de valer
+   * (`lastNotifiedAt = null`): o novo status fica com aviso pendente.
+   */
   evaluate(currentOdometerKm: number, today: Date): EvaluationResult {
     const evaluation = evaluateSchedule(this._props, currentOdometerKm, today)
     const previous = this._props.alertStatus
     const changed = evaluation.status !== previous
+    const worsened =
+      ALERT_SEVERITY[evaluation.status] > ALERT_SEVERITY[previous]
 
     if (changed) {
+      const resetsNotice = worsened || evaluation.status === 'ON_TRACK'
+
       this._props = {
         ...this._props,
         alertStatus: evaluation.status,
+        lastNotifiedAt: resetsNotice ? null : this._props.lastNotifiedAt,
         updatedAt: new Date()
       }
     }
 
-    return {
-      ...evaluation,
-      changed,
-      worsened: ALERT_SEVERITY[evaluation.status] > ALERT_SEVERITY[previous]
-    }
+    return { ...evaluation, changed, worsened }
+  }
+
+  /**
+   * Próximo ou vencido e ainda sem aviso entregue neste ciclo. Um aviso anterior à
+   * última execução é de um ciclo já encerrado. Fica pendente até um canal entregar,
+   * então um envio que falhou é tentado de novo na próxima avaliação.
+   */
+  get hasPendingAlert(): boolean {
+    const { alertStatus, isActive, lastNotifiedAt, lastExecutedAt } =
+      this._props
+
+    if (!isActive || alertStatus === 'ON_TRACK') return false
+
+    return (
+      lastNotifiedAt === null ||
+      (lastExecutedAt !== null && lastNotifiedAt < lastExecutedAt)
+    )
   }
 
   markNotified(at: Date = new Date()): void {

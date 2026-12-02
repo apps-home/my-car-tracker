@@ -167,5 +167,56 @@ describe('MaintenanceSchedule entity', () => {
         worsened: false
       })
     })
+
+    it('should clear the previous notice when the status worsens', () => {
+      const schedule = makeSchedule({
+        lastExecutedAt: new Date('2026-01-01T00:00:00Z'),
+        lastExecutedOdometerKm: 30_000,
+        alertStatus: 'DUE_SOON',
+        lastNotifiedAt: new Date('2026-01-20T00:00:00Z')
+      })
+
+      expect(schedule.hasPendingAlert).toBe(false)
+
+      schedule.evaluate(40_100, new Date('2026-02-01T00:00:00Z'))
+
+      expect(schedule.alertStatus).toBe('OVERDUE')
+      expect(schedule.lastNotifiedAt).toBeNull()
+      expect(schedule.hasPendingAlert).toBe(true)
+    })
+  })
+
+  describe('hasPendingAlert', () => {
+    it('should be pending while due and never notified in this cycle', () => {
+      const lastExecutedAt = new Date('2026-01-01T00:00:00Z')
+
+      expect(
+        makeSchedule({ lastExecutedAt, alertStatus: 'OVERDUE' }).hasPendingAlert
+      ).toBe(true)
+      expect(
+        makeSchedule({
+          lastExecutedAt,
+          alertStatus: 'OVERDUE',
+          lastNotifiedAt: new Date('2025-12-01T00:00:00Z')
+        }).hasPendingAlert
+      ).toBe(true)
+      expect(
+        makeSchedule({
+          lastExecutedAt,
+          alertStatus: 'OVERDUE',
+          lastNotifiedAt: new Date('2026-02-01T00:00:00Z')
+        }).hasPendingAlert
+      ).toBe(false)
+    })
+
+    it('should not be pending when on track or paused', () => {
+      expect(makeSchedule({ alertStatus: 'ON_TRACK' }).hasPendingAlert).toBe(
+        false
+      )
+      expect(
+        makeSchedule({ alertStatus: 'OVERDUE', isActive: false })
+          .hasPendingAlert
+      ).toBe(false)
+    })
   })
 })
