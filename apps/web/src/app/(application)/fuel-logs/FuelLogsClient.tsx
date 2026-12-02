@@ -1,10 +1,11 @@
 'use client'
 
-import { Button } from '@lib/ui/components/button'
+import { Button, buttonVariants } from '@lib/ui/components/button'
 import { ConfirmDeleteDialog } from '@lib/ui/components/ConfirmDeleteDialog'
 import { FilterSelect } from '@lib/ui/components/FilterSelect'
 import { Skeleton } from '@lib/ui/components/skeleton'
-import { Fuel, Plus } from 'lucide-react'
+import { FileText, Fuel, Plus } from 'lucide-react'
+import Link from 'next/link'
 import { parseAsBoolean, parseAsString, useQueryState } from 'nuqs'
 import { useState } from 'react'
 
@@ -92,9 +93,17 @@ export default function FuelLogsClient() {
         title="Abastecimentos"
         description={`${vehicle.name} · consumo real calculado entre tanques cheios`}
         action={
-          <Button onClick={() => setIsCreating(true)}>
-            <Plus /> Abastecer
-          </Button>
+          <div className="flex gap-2">
+            <Link
+              href="/import"
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              <FileText /> Importar do Notes
+            </Link>
+            <Button onClick={() => setIsCreating(true)}>
+              <Plus /> Abastecer
+            </Button>
+          </div>
         }
       />
 

@@ -81,7 +81,7 @@ export function calculateAnalyticsOverview({
   for (const log of fuelLogs) {
     seriesTotals.fuel.amount += log.totalCost
     seriesTotals.fuel.count += 1
-    totalFuelLiters += log.liters
+    totalFuelLiters += log.liters ?? 0
     totalFuelReimbursed += log.reimbursedAmount
 
     const consumption = consumptionMap.get(log.id)
@@ -385,7 +385,9 @@ function collectOdometers(
   const values: number[] = []
 
   for (const log of fuelLogs) {
-    values.push(log.odometerKm)
+    if (log.odometerKm !== null) {
+      values.push(log.odometerKm)
+    }
   }
 
   for (const expense of expenses) {

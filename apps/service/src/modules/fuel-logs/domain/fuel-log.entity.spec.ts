@@ -29,6 +29,44 @@ describe('FuelLog entity', () => {
       expect(fuelLog.consumptionKmPerLiter).toBeNull()
     })
 
+    it('should accept a fuel log without odometer, liters and price', () => {
+      const fuelLog = FuelLog.create(
+        userId,
+        makeFuelLogPayload({
+          odometerKm: null,
+          liters: null,
+          pricePerLiter: null,
+          totalCost: 100.83
+        })
+      )
+
+      expect(fuelLog.odometerKm).toBeNull()
+      expect(fuelLog.liters).toBeNull()
+      expect(fuelLog.totalCost).toBe(100.83)
+    })
+
+    it('should require the total without liters and price', () => {
+      expect(() =>
+        FuelLog.create(
+          userId,
+          makeFuelLogPayload({
+            odometerKm: null,
+            liters: null,
+            pricePerLiter: null
+          })
+        )
+      ).toThrow(PayloadError)
+    })
+
+    it('should require liters and price together', () => {
+      expect(() =>
+        FuelLog.create(
+          userId,
+          makeFuelLogPayload({ pricePerLiter: null, totalCost: 50 })
+        )
+      ).toThrow('liters and pricePerLiter must be informed together')
+    })
+
     it('should keep the total paid at the pump', () => {
       const fuelLog = FuelLog.create(
         userId,

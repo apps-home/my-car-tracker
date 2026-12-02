@@ -143,8 +143,11 @@ function FuelLogForm({
     fuelLog ? toDateInputValue(fuelLog.date) : todayDateInputValue()
   )
   const [odometerKm, setOdometerKm] = useState(
-    fuelLog ? String(fuelLog.odometerKm) : ''
+    fuelLog?.odometerKm != null ? String(fuelLog.odometerKm) : ''
   )
+  // Importado do Notes: km, litros e preço podem continuar vazios na edição
+  const isImported =
+    !!fuelLog && (fuelLog.odometerKm === null || fuelLog.liters === null)
   const [fuelType, setFuelType] = useState<FuelType>(
     fuelLog?.fuelType ?? lastFuelType ?? vehicle.defaultFuelType
   )
@@ -232,6 +235,7 @@ function FuelLogForm({
     event.preventDefault()
 
     const odometer = Number(odometerKm.replace(/\D/g, ''))
+    const hasOdometer = !!odometerKm.trim()
     const litersValue = parseDecimal(liters)
     const priceValue = parseDecimal(price)
     const totalValue = parseDecimal(total)
@@ -242,19 +246,27 @@ function FuelLogForm({
       return
     }
 
-    if (!odometerKm.trim() || !Number.isInteger(odometer)) {
+    if (
+      (!hasOdometer && !isImported) ||
+      (hasOdometer && !Number.isInteger(odometer))
+    ) {
       toast.error('Informe o km do painel')
       return
     }
 
-    if (odometer < vehicle.initialOdometerKm) {
+    if (hasOdometer && odometer < vehicle.initialOdometerKm) {
       toast.error(
         `O km não pode ser menor que o de cadastro do carro (${vehicle.initialOdometerKm.toLocaleString('pt-BR')} km)`
       )
       return
     }
 
-    if (!litersValue || litersValue <= 0 || !priceValue || priceValue <= 0) {
+    const hasLiters = !!litersValue && litersValue > 0
+    const hasPrice = !!priceValue && priceValue > 0
+    // Importado sem litros e preço: vale só o total pago
+    const keepsWithoutLiters = isImported && !liters.trim() && !price.trim()
+
+    if (!keepsWithoutLiters && (!hasLiters || !hasPrice)) {
       toast.error('Informe os litros e o preço por litro')
       return
     }
@@ -262,7 +274,14 @@ function FuelLogForm({
     const computedTotal =
       totalValue && totalValue > 0
         ? round(totalValue, 2)
-        : round(litersValue * priceValue, 2)
+        : hasLiters && hasPrice
+          ? round((litersValue as number) * (priceValue as number), 2)
+          : 0
+
+    if (computedTotal <= 0) {
+      toast.error('Informe o total pago')
+      return
+    }
 
     if (reimbursedValue < 0 || reimbursedValue > computedTotal) {
       toast.error('O valor de ajuda não pode ser maior que o total abastecido')
@@ -271,10 +290,10 @@ function FuelLogForm({
 
     const dto = {
       date,
-      odometerKm: odometer,
+      odometerKm: hasOdometer ? odometer : null,
       fuelType,
-      liters: round(litersValue, 3),
-      pricePerLiter: round(priceValue, 3),
+      liters: keepsWithoutLiters ? null : round(litersValue as number, 3),
+      pricePerLiter: keepsWithoutLiters ? null : round(priceValue as number, 3),
       totalCost: computedTotal,
       reimbursedAmount: reimbursedValue > 0 ? round(reimbursedValue, 2) : 0,
       sharedWith: sharedWith.trim() || null,
@@ -288,7 +307,14 @@ function FuelLogForm({
       if (fuelLog) {
         await updateFuelLog({ id: fuelLog.id, dto })
       } else {
-        await createFuelLog({ ...dto, vehicleId: vehicle.id })
+        // Um abastecimento novo sempre tem km, litros e preço (validados acima)
+        await createFuelLog({
+          ...dto,
+          odometerKm: odometer,
+          liters: dto.liters as number,
+          pricePerLiter: dto.pricePerLiter as number,
+          vehicleId: vehicle.id
+        })
       }
 
       onDone()
@@ -316,7 +342,11 @@ function FuelLogForm({
       <FormField
         id="fuel-odometer"
         label="Km do painel"
-        hint={`Atual: ${vehicle.currentOdometerKm.toLocaleString('pt-BR')} km`}
+        hint={
+          isImported
+            ? 'Opcional: importado sem km'
+            : `Atual: ${vehicle.currentOdometerKm.toLocaleString('pt-BR')} km`
+        }
       >
         <Input
           id="fuel-odometer"

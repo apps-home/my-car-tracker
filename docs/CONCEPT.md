@@ -273,10 +273,11 @@ model FuelLog {
   vehicleId             String
   userId                String
   date                  DateTime       // Data do abastecimento
-  odometerKm            Int            // Odômetro no momento do abastecimento
+  // Km, litros e preço ficam vazios só nos importados do Notes, que só têm o valor
+  odometerKm            Int?           // Odômetro no momento do abastecimento
   fuelType              FuelType
-  liters                Decimal        @db.Decimal(10, 3) // Ex.: 42.350 L
-  pricePerLiter         Decimal        @db.Decimal(10, 3) // Ex.: R$ 5.899
+  liters                Decimal?       @db.Decimal(10, 3) // Ex.: 42.350 L
+  pricePerLiter         Decimal?       @db.Decimal(10, 3) // Ex.: R$ 5.899
   totalCost             Decimal        @db.Decimal(12, 2) // Ex.: R$ 249.82
   isFullTank            Boolean        @default(true)     // Essencial para cálculo exato de km/L
   gasStationName        String?        // Nome do posto / bandeira
@@ -559,6 +560,6 @@ O repositório já tem o esqueleto: service (NestJS) e web (Next.js) com autenti
 3. Cron Job diário + integração com **Novu** (In-App) e **n8n** para avisar quando uma revisão estiver próxima por tempo ou quilometragem.
 
 ### Fase 4: Migração do Histórico do Notes e Analytics
-1. Script/tela de importação rápida para colar as anotações históricas do **Notes do iPhone** e convertê-las em registros estruturados (`FuelLog`, `VehicleExpense`, `MaintenanceRecord`).
+1. ✅ Tela de importação (`/import`) para colar as anotações históricas do **Notes do iPhone** e convertê-las em `FuelLog` (um por dia citado, sem km e litros) e `MaintenanceRecord` (valor zero), com prévia editável. Despesas avulsas da nota não são importadas.
 2. Dashboard `analytics` com Custo Total de Propriedade (TCO), comparativo mensal por categoria e custo real por quilômetro rodado.
 

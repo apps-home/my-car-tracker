@@ -15,10 +15,12 @@ export interface FuelLogProps {
   vehicleId: string
   userId: string
   date: Date
-  odometerKm: number
+  /** Vazio só nos importados do histórico (ex.: Notes), que não têm o km */
+  odometerKm: number | null
   fuelType: FuelType
-  liters: number
-  pricePerLiter: number
+  /** Litros e preço por litro: os dois informados ou os dois vazios (importados) */
+  liters: number | null
+  pricePerLiter: number | null
   totalCost: number
   reimbursedAmount?: number
   sharedWith?: string | null
@@ -68,7 +70,8 @@ export class FuelLog {
         fuelType: data.fuelType,
         liters: data.liters,
         pricePerLiter: data.pricePerLiter,
-        totalCost: data.totalCost ?? data.liters * data.pricePerLiter,
+        totalCost:
+          data.totalCost ?? computeTotal(data.liters, data.pricePerLiter),
         reimbursedAmount: data.reimbursedAmount ?? 0,
         sharedWith: data.sharedWith ?? null,
         isFullTank: data.isFullTank ?? true,
@@ -99,11 +102,14 @@ export class FuelLog {
           : (changes.reimbursedAmount ?? this._props.reimbursedAmount)
     }
 
+    const computed = computeTotal(next.liters, next.pricePerLiter)
+
     if (
       changes.totalCost === undefined &&
+      computed !== null &&
       (changes.liters !== undefined || changes.pricePerLiter !== undefined)
     ) {
-      next.totalCost = next.liters * next.pricePerLiter
+      next.totalCost = computed
     }
 
     this._props = FuelLog.normalize({ ...next, updatedAt: new Date() })
@@ -142,9 +148,8 @@ export class FuelLog {
     }
 
     if (
-      props.odometerKm === null ||
-      !Number.isInteger(props.odometerKm) ||
-      props.odometerKm < 0
+      props.odometerKm !== null &&
+      (!Number.isInteger(props.odometerKm) || props.odometerKm < 0)
     ) {
       throw new PayloadError('odometerKm must be a non-negative integer')
     }
@@ -153,8 +158,18 @@ export class FuelLog {
       throw new PayloadError('fuelType must not be empty')
     }
 
-    const liters = positive(props.liters, 3, 'liters')
-    const pricePerLiter = positive(props.pricePerLiter, 3, 'pricePerLiter')
+    if ((props.liters === null) !== (props.pricePerLiter === null)) {
+      throw new PayloadError(
+        'liters and pricePerLiter must be informed together'
+      )
+    }
+
+    const liters =
+      props.liters === null ? null : positive(props.liters, 3, 'liters')
+    const pricePerLiter =
+      props.pricePerLiter === null
+        ? null
+        : positive(props.pricePerLiter, 3, 'pricePerLiter')
     const totalCost = positive(props.totalCost, 2, 'totalCost')
     const rawReimbursed = props.reimbursedAmount ?? 0
 
@@ -201,7 +216,7 @@ export class FuelLog {
     return this._props.date
   }
 
-  get odometerKm(): number {
+  get odometerKm(): number | null {
     return this._props.odometerKm
   }
 
@@ -209,11 +224,11 @@ export class FuelLog {
     return this._props.fuelType
   }
 
-  get liters(): number {
+  get liters(): number | null {
     return this._props.liters
   }
 
-  get pricePerLiter(): number {
+  get pricePerLiter(): number | null {
     return this._props.pricePerLiter
   }
 
@@ -272,6 +287,13 @@ export class FuelLog {
   get updatedAt(): Date {
     return this._props.updatedAt
   }
+}
+
+/** `liters * pricePerLiter`, ou `null` quando falta um dos dois */
+function computeTotal(liters: number | null, pricePerLiter: number | null) {
+  return liters !== null && pricePerLiter !== null
+    ? liters * pricePerLiter
+    : null
 }
 
 function positive(value: number | null, digits: number, field: string) {

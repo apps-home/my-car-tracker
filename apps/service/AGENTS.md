@@ -32,13 +32,16 @@ modules/
 ├── expenses/     # Despesas (pedágio, IPVA, seguro...), busca e sugestões dos lançamentos repetidos
 ├── maintenances/ # Histórico de oficina, itens com garantia, anexo privado no R2 e renovação de planos (ScheduleExecutionService)
 ├── schedules/    # Planos preventivos por tempo e km, templates padrão, cron diário e alertas via Novu/n8n
-└── analytics/    # Visão consolidada de TCO, custo total por km, participação por série e evolução mensal
+├── analytics/    # Visão consolidada de TCO, custo total por km, participação por série e evolução mensal
+└── imports/      # Importação do histórico do Notes do iPhone: leitor da nota (domain/notes-parser.ts), prévia e gravação
 ```
 
 ### Regras já implementadas
 
 - **Odômetro:** todo lançamento com km chama `SyncVehicleOdometerService` (exportado pelo `VehicleModule`), que só avança o km do veículo e emite `vehicle.odometer-updated` (`DOMAIN_EVENTS` em `core/domain/events/event.constants.ts`). O km de um lançamento não pode ser menor que o `initialOdometerKm` do veículo.
 - **Consumo:** a cada criação, edição ou exclusão de abastecimento o motor roda sobre todos os registros do veículo (ordenados por km) e grava só os que mudaram (`saveConsumption`). Um tanque cheio fecha o período do tanque cheio anterior, somando os parciais. Nos abastecimentos, o km precisa crescer com a data (`findOdometerConflict`).
+- **Abastecimentos importados:** `odometerKm`, `liters` e `pricePerLiter` são opcionais só para os importados do Notes (a API de criação continua exigindo os três; litros e preço andam juntos e, sem eles, o `totalCost` é obrigatório). Sem km, o abastecimento fica fora do motor de consumo e da validação de km; com km e sem litros, abre (tanque cheio) ou interrompe (parcial) o período. Eles entram nos totais em R$, mas não no preço médio por litro.
+- **Importação do Notes:** `POST /imports/notes/preview` lê o texto sem gravar (mês `NOVEMBRO:`, combustível `605 GASOLINA ( 1, 8 )`, ajuda `100 pai` e blocos de manutenção `14/07/2026 — 114.000KM`) e marca duplicados, datas futuras e km abaixo do inicial. `POST /imports/notes` grava o que foi confirmado: um abastecimento por dia citado (total dividido igualmente, ajuda do mês distribuída na proporção do valor) e manutenções com valor zero, sem vínculo com planos. Tudo é validado antes do primeiro registro.
 - **Planos e manutenções:** itens de manutenção vinculados a um `scheduleId` renovam ou recalculam o plano via `ScheduleExecutionService`. Os planos são reavaliados quando o km do veículo sobe (`VehicleOdometerUpdatedListener`) e no cron diário às 08:00 `America/Sao_Paulo` (`EvaluateMaintenanceSchedulesCron`), disparando alerta no Novu e webhook do n8n quando o status piora (`ON_TRACK` → `DUE_SOON` → `OVERDUE`). Piorar zera o `lastNotifiedAt`; enquanto nenhum canal entregar (`hasPendingAlert`), o aviso é tentado de novo a cada avaliação. Campos `null` do payload não vão para o Novu, cujo schema do workflow os rejeitaria.
 - **Datas:** abastecimentos, despesas e manutenções guardam o dia de calendário (00:00 UTC). O web envia `YYYY-MM-DD`; os filtros `from`/`to`/`year`/`month` (`PeriodQueryDTO` + `toDateRange`) são em UTC, com `to` inclusivo.
 - **Valores:** `Decimal` do Prisma vira `number` no mapper Prisma; a entidade arredonda (litros e preço com 3 casas, valores em R$ com 2).
@@ -162,6 +165,7 @@ Todos exigem `Authorization: Bearer <session token>` e respondem apenas com dado
 | **Expenses** | `POST /expenses`, `GET /expenses` (`vehicleId`, `category`, `search`, `from`, `to`, `year`, `month`), `GET /expenses/suggestions` (`vehicleId` obrigatório; repetidas dos últimos 180 dias), `GET/PATCH/DELETE /expenses/:id` |
 | **Maintenances** | `POST /maintenances`, `GET /maintenances` (`vehicleId`, `type`, `search`, `from`, `to`, `year`, `month`), `GET /maintenances/warranties` (`vehicleId`), `GET/PATCH/DELETE /maintenances/:id`, `POST /maintenances/:id/upload-invoice`, `GET /maintenances/:id/invoice` |
 | **Schedules** | `POST /schedules`, `POST /schedules/seed-defaults`, `GET /schedules/templates`, `GET /schedules` (`vehicleId`, `alertStatus`, `isActive`), `GET/PATCH/DELETE /schedules/:id` |
+| **Imports** | `POST /imports/notes/preview` (`vehicleId`, `text`, `defaultYear`), `POST /imports/notes` (`vehicleId`, `months`, `maintenances`; responde `{ message, fuelLogs, maintenances }`) |
 | **Analytics** | `GET /analytics/overview` (`vehicleId` obrigatório + período; TCO, `totalCostPerKm`, `fuelCostPerKm`, `bySeries`, `byExpenseCategory`, `maintenanceBreakdown`), `GET /analytics/monthly-costs` (`vehicleId` obrigatório + `year`) |
 | **Notifications** | `GET /notifications/inbox-session` (credenciais do Inbox do Novu; `{ enabled: false }` sem Novu) |
 

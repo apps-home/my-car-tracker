@@ -113,6 +113,44 @@ describe('calculateConsumption', () => {
   })
 })
 
+describe('calculateConsumption with imported fuel logs', () => {
+  it('should leave out fuel logs without odometer', () => {
+    const imported = makeInput({ odometerKm: null, liters: null })
+    const first = makeInput({ odometerKm: 10_000 })
+    const second = makeInput({ odometerKm: 10_500, liters: 40, totalCost: 236 })
+
+    const results = calculateConsumption([imported, first, second])
+
+    expect(results.get(imported.id)?.consumptionKmPerLiter).toBeNull()
+    expect(results.get(second.id)?.consumptionKmPerLiter).toBe(12.5)
+  })
+
+  it('should open a new period at a full tank without liters', () => {
+    const first = makeInput({ odometerKm: 10_000 })
+    const unmeasured = makeInput({ odometerKm: 10_400, liters: null })
+    const next = makeInput({ odometerKm: 10_900, liters: 40, totalCost: 236 })
+
+    const results = calculateConsumption([first, unmeasured, next])
+
+    expect(results.get(unmeasured.id)?.distanceDrivenKm).toBeNull()
+    expect(results.get(next.id)?.distanceDrivenKm).toBe(500)
+  })
+
+  it('should break the period at a partial fill without liters', () => {
+    const first = makeInput({ odometerKm: 10_000 })
+    const unmeasured = makeInput({
+      odometerKm: 10_200,
+      liters: null,
+      isFullTank: false
+    })
+    const next = makeInput({ odometerKm: 10_500 })
+
+    const results = calculateConsumption([first, unmeasured, next])
+
+    expect(results.get(next.id)?.consumptionKmPerLiter).toBeNull()
+  })
+})
+
 describe('compareByOdometer', () => {
   it('should order by odometer and then by date', () => {
     const early = makeInput({ odometerKm: 100, date: new Date('2026-01-01') })

@@ -1,11 +1,12 @@
 'use client'
 
-import { Button } from '@lib/ui/components/button'
+import { Button, buttonVariants } from '@lib/ui/components/button'
 import { ConfirmDeleteDialog } from '@lib/ui/components/ConfirmDeleteDialog'
 import { FilterSelect } from '@lib/ui/components/FilterSelect'
 import { Input } from '@lib/ui/components/input'
 import { Skeleton } from '@lib/ui/components/skeleton'
-import { Plus, Search, Wrench } from 'lucide-react'
+import { FileText, Plus, Search, Wrench } from 'lucide-react'
+import Link from 'next/link'
 import { parseAsBoolean, parseAsString, useQueryState } from 'nuqs'
 import { useState } from 'react'
 
@@ -109,9 +110,17 @@ export default function MaintenancesClient() {
         title="Manutenções"
         description={`${vehicle.name} · histórico de oficina, peças e garantias`}
         action={
-          <Button onClick={() => setIsCreating(true)}>
-            <Plus /> Nova manutenção
-          </Button>
+          <div className="flex gap-2">
+            <Link
+              href="/import"
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              <FileText /> Importar do Notes
+            </Link>
+            <Button onClick={() => setIsCreating(true)}>
+              <Plus /> Nova manutenção
+            </Button>
+          </div>
         }
       />
 

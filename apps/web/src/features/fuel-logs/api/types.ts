@@ -12,10 +12,11 @@ export interface FuelLog {
   vehicleId: string
   /** Dia do abastecimento (00:00 UTC) */
   date: string
-  odometerKm: number
+  /** Vazio nos importados do Notes, que só têm o valor */
+  odometerKm: number | null
   fuelType: FuelType
-  liters: number
-  pricePerLiter: number
+  liters: number | null
+  pricePerLiter: number | null
   totalCost: number
   reimbursedAmount: number
   sharedWith: string | null
@@ -48,7 +49,17 @@ export interface CreateFuelLogDTO {
   notes?: string | null
 }
 
-export type UpdateFuelLogDTO = Partial<Omit<CreateFuelLogDTO, 'vehicleId'>>
+/** Em importados, km, litros e preço podem ser enviados como `null` (continuam vazios) */
+export type UpdateFuelLogDTO = Partial<
+  Omit<
+    CreateFuelLogDTO,
+    'vehicleId' | 'odometerKm' | 'liters' | 'pricePerLiter'
+  >
+> & {
+  odometerKm?: number | null
+  liters?: number | null
+  pricePerLiter?: number | null
+}
 
 export interface PeriodParams {
   year?: number
@@ -82,7 +93,8 @@ export interface FuelTotals {
 
 export interface FuelTypeSummary extends FuelTotals {
   fuelType: FuelType
-  lastPricePerLiter: number
+  /** Do abastecimento mais recente com preço (importados não têm) */
+  lastPricePerLiter: number | null
 }
 
 export interface FuelLogSummary extends FuelTotals {

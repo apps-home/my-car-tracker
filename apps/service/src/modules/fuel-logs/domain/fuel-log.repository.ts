@@ -11,6 +11,8 @@ export abstract class FuelLogRepository {
     userId: string
   ): Promise<FuelLog[]>
   abstract create(fuelLog: FuelLog): Promise<void>
+  /** Vários de uma vez (importação do histórico) */
+  abstract createMany(fuelLogs: FuelLog[]): Promise<void>
   abstract save(fuelLog: FuelLog): Promise<void>
   /** Grava só os campos calculados (distância, consumo e custo por km) */
   abstract saveConsumption(fuelLogs: FuelLog[]): Promise<void>

@@ -4,8 +4,10 @@ import { round } from '@/core/utils/round'
 export interface ConsumptionInput {
   id: string
   date: Date
-  odometerKm: number
-  liters: number
+  /** Sem km (importados), o abastecimento fica fora do cálculo */
+  odometerKm: number | null
+  /** Com km mas sem litros, o período em andamento não tem como ser medido */
+  liters: number | null
   totalCost: number
   isFullTank: boolean
 }
@@ -28,10 +30,18 @@ const EMPTY: ConsumptionResult = {
   periodCost: null
 }
 
+type Measured<T> = T & { odometerKm: number }
+
+function hasOdometer<T extends Pick<ConsumptionInput, 'odometerKm'>>(
+  log: T
+): log is Measured<T> {
+  return log.odometerKm !== null
+}
+
 /** Ordem cronológica do veículo: odômetro e, no empate, data */
 export function compareByOdometer(
-  a: Pick<ConsumptionInput, 'odometerKm' | 'date' | 'id'>,
-  b: Pick<ConsumptionInput, 'odometerKm' | 'date' | 'id'>
+  a: Measured<Pick<ConsumptionInput, 'odometerKm' | 'date' | 'id'>>,
+  b: Measured<Pick<ConsumptionInput, 'odometerKm' | 'date' | 'id'>>
 ): number {
   return (
     a.odometerKm - b.odometerKm ||
@@ -47,6 +57,10 @@ export function compareByOdometer(
  * distância = odômetro atual - odômetro do tanque cheio anterior, e litros e custo
  * somam os parciais do período mais o próprio abastecimento. Parciais, o primeiro
  * tanque cheio e períodos sem distância ficam sem consumo.
+ *
+ * Sem km o abastecimento fica de fora. Com km mas sem litros, ele não tem como
+ * entrar na conta: um tanque cheio assim só abre o próximo período, e um parcial
+ * assim interrompe o período até o próximo tanque cheio.
  */
 export function calculateConsumption(
   logs: ConsumptionInput[]
@@ -57,7 +71,21 @@ export function calculateConsumption(
   let periodLiters = 0
   let periodCost = 0
 
-  for (const log of [...logs].sort(compareByOdometer)) {
+  for (const log of logs) {
+    if (!hasOdometer(log)) {
+      results.set(log.id, EMPTY)
+    }
+  }
+
+  for (const log of logs.filter(hasOdometer).sort(compareByOdometer)) {
+    if (log.liters === null) {
+      results.set(log.id, EMPTY)
+      previousFullOdometerKm = log.isFullTank ? log.odometerKm : null
+      periodLiters = 0
+      periodCost = 0
+      continue
+    }
+
     if (previousFullOdometerKm === null) {
       results.set(log.id, EMPTY)
 
@@ -106,12 +134,17 @@ export function calculateConsumption(
 export function findOdometerConflict<
   T extends Pick<ConsumptionInput, 'id' | 'date' | 'odometerKm'>
 >(logs: T[], candidate: Pick<T, 'id' | 'date' | 'odometerKm'>): T | null {
+  const candidateKm = candidate.odometerKm
+
+  if (candidateKm === null) return null
+
   return (
     logs.find(
       (log) =>
         log.id !== candidate.id &&
-        ((log.date < candidate.date && log.odometerKm > candidate.odometerKm) ||
-          (log.date > candidate.date && log.odometerKm < candidate.odometerKm))
+        log.odometerKm !== null &&
+        ((log.date < candidate.date && log.odometerKm > candidateKm) ||
+          (log.date > candidate.date && log.odometerKm < candidateKm))
     ) ?? null
   )
 }

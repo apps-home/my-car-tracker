@@ -47,6 +47,37 @@ describe('GetFuelLogSummaryUseCase', () => {
     )
   }
 
+  it('should count imported fuel logs in the cost but not in the price per liter', async () => {
+    existingLog(10_000, '2026-03-05', 'GASOLINE_COMMON', 40, 6)
+    fuelLogRepository.items.push(
+      makeFuelLog({
+        vehicleId: vehicle.id,
+        userId: vehicle.userId,
+        odometerKm: null,
+        date: new Date('2026-03-20'),
+        fuelType: 'GASOLINE_COMMON',
+        liters: null,
+        pricePerLiter: null,
+        totalCost: 100
+      })
+    )
+
+    const result = await sut.execute({
+      userId: vehicle.userId,
+      vehicleId: vehicle.id,
+      year: 2026,
+      month: 3
+    })
+
+    expect(result.isRight() && result.value).toMatchObject({
+      count: 2,
+      totalLiters: 40,
+      totalCost: 340,
+      averagePricePerLiter: 6,
+      byFuelType: [{ fuelType: 'GASOLINE_COMMON', lastPricePerLiter: 6 }]
+    })
+  })
+
   it('should summarize the period by fuel type with the real ethanol parity', async () => {
     // Fora do período: abre o primeiro período de consumo
     existingLog(10_000, '2026-02-25', 'GASOLINE_COMMON', 40, 6)

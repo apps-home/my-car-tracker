@@ -31,7 +31,8 @@ export interface FuelTotals {
 export interface FuelTypeSummary extends FuelTotals {
   fuelType: FuelType
   /** Preço do abastecimento mais recente desse combustível no período */
-  lastPricePerLiter: number
+  /** Do abastecimento mais recente com preço (importados não têm) */
+  lastPricePerLiter: number | null
 }
 
 export interface FuelLogSummary extends FuelTotals {
@@ -98,14 +99,17 @@ export class GetFuelLogSummaryUseCase {
       const ofType = entries.filter(
         ({ fuelLog }) => fuelLog.fuelType === fuelType
       )
-      const latest = ofType.reduce((a, b) =>
-        b.fuelLog.date > a.fuelLog.date ? b : a
+      const withPrice = ofType.filter(
+        ({ fuelLog }) => fuelLog.pricePerLiter !== null
       )
+      const latest = withPrice.length
+        ? withPrice.reduce((a, b) => (b.fuelLog.date > a.fuelLog.date ? b : a))
+        : null
 
       return {
         fuelType,
         ...totals(ofType),
-        lastPricePerLiter: latest.fuelLog.pricePerLiter
+        lastPricePerLiter: latest?.fuelLog.pricePerLiter ?? null
       }
     })
 
@@ -121,6 +125,8 @@ export class GetFuelLogSummaryUseCase {
 /** Período atribuído ao combustível do tanque cheio que o fecha */
 function totals(entries: Entry[]): FuelTotals {
   let totalLiters = 0
+  // Custo só dos que têm litros: o preço médio não pode contar os importados sem litros
+  let measuredCost = 0
   let totalCost = 0
   let totalReimbursed = 0
   let distanceKm = 0
@@ -128,7 +134,11 @@ function totals(entries: Entry[]): FuelTotals {
   let periodCost = 0
 
   for (const { fuelLog, consumption } of entries) {
-    totalLiters += fuelLog.liters
+    if (fuelLog.liters !== null) {
+      totalLiters += fuelLog.liters
+      measuredCost += fuelLog.totalCost
+    }
+
     totalCost += fuelLog.totalCost
     totalReimbursed += fuelLog.reimbursedAmount
 
@@ -146,7 +156,7 @@ function totals(entries: Entry[]): FuelTotals {
     totalReimbursed: round(totalReimbursed, 2),
     netCost: round(Math.max(0, totalCost - totalReimbursed), 2),
     averagePricePerLiter:
-      totalLiters > 0 ? round(totalCost / totalLiters, 3) : null,
+      totalLiters > 0 ? round(measuredCost / totalLiters, 3) : null,
     distanceKm,
     consumptionKmPerLiter:
       periodLiters > 0 ? round(distanceKm / periodLiters, 2) : null,

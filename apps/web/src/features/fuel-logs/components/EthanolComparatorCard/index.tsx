@@ -39,15 +39,24 @@ export function EthanolComparatorCard({
   )
   const gasoline = latestGasoline(summary.byFuelType)
 
-  if (!summary.ethanolParity || !ethanol || !gasoline) {
+  const ethanolPrice = ethanol?.lastPricePerLiter
+  const gasolinePrice = gasoline?.lastPricePerLiter
+
+  if (
+    !summary.ethanolParity ||
+    !ethanol ||
+    !gasoline ||
+    ethanolPrice == null ||
+    gasolinePrice == null
+  ) {
     return null
   }
 
   const ethanolCostPerKm =
-    ethanol.lastPricePerLiter / (ethanol.consumptionKmPerLiter as number)
+    ethanolPrice / (ethanol.consumptionKmPerLiter as number)
   const gasolineCostPerKm =
-    gasoline.lastPricePerLiter / (gasoline.consumptionKmPerLiter as number)
-  const priceRatio = ethanol.lastPricePerLiter / gasoline.lastPricePerLiter
+    gasolinePrice / (gasoline.consumptionKmPerLiter as number)
+  const priceRatio = ethanolPrice / gasolinePrice
   const ethanolWins = ethanolCostPerKm < gasolineCostPerKm
 
   return (
@@ -76,7 +85,7 @@ export function EthanolComparatorCard({
           </p>
           <p className="text-muted-foreground">
             {formatDecimal(ethanol.consumptionKmPerLiter as number)} km/L ·{' '}
-            {formatCurrency(ethanol.lastPricePerLiter)}/L
+            {formatCurrency(ethanolPrice)}/L
           </p>
         </div>
         <div className="rounded-md border p-3">
@@ -86,7 +95,7 @@ export function EthanolComparatorCard({
           </p>
           <p className="text-muted-foreground">
             {formatDecimal(gasoline.consumptionKmPerLiter as number)} km/L ·{' '}
-            {formatCurrency(gasoline.lastPricePerLiter)}/L
+            {formatCurrency(gasolinePrice)}/L
           </p>
         </div>
         <p className="col-span-2 text-muted-foreground">

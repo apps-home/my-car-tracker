@@ -98,6 +98,9 @@ function FuelLogItem({
   onEdit: (fuelLog: FuelLog) => void
   onDelete: (fuelLog: FuelLog) => void
 }) {
+  // Importados do Notes só têm data, combustível e valor
+  const isImported = fuelLog.odometerKm === null || fuelLog.liters === null
+
   return (
     <li className="flex items-start gap-3 p-3">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -106,7 +109,11 @@ function FuelLogItem({
             {formatCurrency(fuelLog.totalCost)}
           </span>
           <Badge variant="outline">{FUEL_TYPE_LABELS[fuelLog.fuelType]}</Badge>
-          {!fuelLog.isFullTank && <Badge variant="secondary">Parcial</Badge>}
+          {isImported ? (
+            <Badge variant="secondary">Importado · sem km</Badge>
+          ) : (
+            !fuelLog.isFullTank && <Badge variant="secondary">Parcial</Badge>
+          )}
           {fuelLog.reimbursedAmount > 0 && (
             <Badge variant="secondary">Dividido</Badge>
           )}
@@ -125,9 +132,15 @@ function FuelLogItem({
           </p>
         )}
         <p className="text-muted-foreground text-xs">
-          {formatDate(fuelLog.date)} · {formatKm(fuelLog.odometerKm)} ·{' '}
-          {formatDecimal(fuelLog.liters, 2)} L a{' '}
-          {formatCurrency(fuelLog.pricePerLiter)}
+          {[
+            formatDate(fuelLog.date),
+            fuelLog.odometerKm !== null && formatKm(fuelLog.odometerKm),
+            fuelLog.liters !== null &&
+              fuelLog.pricePerLiter !== null &&
+              `${formatDecimal(fuelLog.liters, 2)} L a ${formatCurrency(fuelLog.pricePerLiter)}`
+          ]
+            .filter(Boolean)
+            .join(' · ')}
           {fuelLog.gasStationName && ` · ${fuelLog.gasStationName}`}
           {fuelLog.notes && ` · ${fuelLog.notes}`}
         </p>

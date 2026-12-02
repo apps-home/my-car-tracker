@@ -66,7 +66,9 @@ export class UpdateFuelLogUseCase {
     await this.fuelLogRepository.saveConsumption(
       changed.filter((item) => item !== fuelLog)
     )
-    await this.syncVehicleOdometer.execute(vehicle, fuelLog.odometerKm)
+    if (fuelLog.odometerKm !== null) {
+      await this.syncVehicleOdometer.execute(vehicle, fuelLog.odometerKm)
+    }
 
     return right(void 0)
   }

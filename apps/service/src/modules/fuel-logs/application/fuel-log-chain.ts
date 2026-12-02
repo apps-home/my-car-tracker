@@ -27,6 +27,8 @@ export function validateOdometer(
   fuelLogs: FuelLog[],
   candidate: FuelLog
 ): PayloadError | null {
+  if (candidate.odometerKm === null) return null
+
   if (candidate.odometerKm < vehicle.initialOdometerKm) {
     return new PayloadError(
       `odometerKm must not be lower than the vehicle initial odometer (${vehicle.initialOdometerKm} km)`

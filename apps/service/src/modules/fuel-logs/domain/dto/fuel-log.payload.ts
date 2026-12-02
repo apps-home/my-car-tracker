@@ -5,10 +5,12 @@ import type { FuelType } from '@/modules/vehicles/domain/fuel-type'
 export interface CreateFuelLogPayload {
   vehicleId: string
   date: Date
-  odometerKm: number
+  /** Vazio só nos importados do histórico (o formulário e a API exigem o km) */
+  odometerKm: number | null
   fuelType: FuelType
-  liters: number
-  pricePerLiter: number
+  /** Litros e preço: os dois ou nenhum; sem eles, o `totalCost` é obrigatório */
+  liters: number | null
+  pricePerLiter: number | null
   /** Sem valor, é `liters * pricePerLiter` */
   totalCost?: number
   /** Valor de ajuda / divisão de combustível recebida (default 0) */

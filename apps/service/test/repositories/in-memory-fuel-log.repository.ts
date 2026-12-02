@@ -51,6 +51,10 @@ export class InMemoryFuelLogRepository implements FuelLogRepository {
       .map(clone)
   }
 
+  async createMany(fuelLogs: FuelLog[]): Promise<void> {
+    this.items.push(...fuelLogs.map(clone))
+  }
+
   async create(fuelLog: FuelLog): Promise<void> {
     this.items.push(clone(fuelLog))
   }

@@ -61,6 +61,14 @@ export class PrismaFuelLogRepository implements FuelLogRepository {
     })
   }
 
+  async createMany(fuelLogs: FuelLog[]): Promise<void> {
+    if (!fuelLogs.length) return
+
+    await this.prisma.fuelLog.createMany({
+      data: fuelLogs.map(PrismaFuelLogMapper.toPrisma)
+    })
+  }
+
   async save(fuelLog: FuelLog): Promise<void> {
     const { id, vehicleId, userId, createdAt, ...data } =
       PrismaFuelLogMapper.toPrisma(fuelLog)
