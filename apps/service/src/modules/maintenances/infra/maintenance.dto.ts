@@ -198,6 +198,12 @@ export class UpdateMaintenanceTaskDTO extends PartialType(
   @IsOptional()
   @IsBoolean()
   markAsDone?: boolean
+
+  /** Dia em que a periódica foi feita (`YYYY-MM-DD`), usado com `markAsDone` */
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  doneAt?: Date
 }
 
 export class ListMaintenanceTasksQueryDTO {

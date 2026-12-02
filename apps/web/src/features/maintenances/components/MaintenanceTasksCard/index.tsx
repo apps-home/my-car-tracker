@@ -20,10 +20,17 @@ import {
 import { FilterSelect } from '@lib/ui/components/FilterSelect'
 import { Input } from '@lib/ui/components/input'
 import { Label } from '@lib/ui/components/label'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger
+} from '@lib/ui/components/popover'
 import { cn } from '@lib/ui/lib/utils'
 import { Check, ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+
+import { todayDateInputValue } from '@/shared/utils/format-date'
 
 import type { MaintenanceTask, MaintenanceTaskPriority } from '../../api/types'
 import {
@@ -398,8 +405,20 @@ export function MaintenanceTasksCard({
               <TaskSection title="Periódicas" count={recurringTasks.length}>
                 <RecurringTaskList
                   items={recurringTasks}
-                  onDone={(task) =>
-                    updateTask({ id: task.id, dto: { markAsDone: true } })
+                  onDone={(task, doneAt) =>
+                    updateTask(
+                      { id: task.id, dto: { markAsDone: true, doneAt } },
+                      {
+                        onSuccess: () => {
+                          const next = nextDueFrom(doneAt, task.intervalDays)
+                          toast.success(
+                            next
+                              ? `${task.title}: próxima em ${formatDueDate(next)}`
+                              : `${task.title}: registrado`
+                          )
+                        }
+                      }
+                    )
                   }
                   onEdit={openEdit}
                   onDelete={(task) => deleteTask(task.id)}
@@ -558,6 +577,82 @@ function TaskList({
   )
 }
 
+/** Próximo vencimento a partir do dia feito (`YYYY-MM-DD`), como no service */
+function nextDueFrom(doneAt: string, intervalDays: number | null) {
+  if (!doneAt || !intervalDays) return null
+
+  const next = new Date(`${doneAt}T00:00:00Z`)
+  next.setUTCDate(next.getUTCDate() + intervalDays)
+
+  return next.toISOString()
+}
+
+/** "Feito": pergunta o dia (hoje por padrão; pode ser um dia anterior) e mostra o próximo */
+function MarkDoneButton({
+  task,
+  onConfirm
+}: {
+  task: MaintenanceTask
+  onConfirm: (doneAt: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [doneAt, setDoneAt] = useState(todayDateInputValue())
+
+  const today = todayDateInputValue()
+  const isValid = !!doneAt && doneAt <= today
+  const next = isValid ? nextDueFrom(doneAt, task.intervalDays) : null
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen)
+        if (nextOpen) setDoneAt(todayDateInputValue())
+      }}
+    >
+      <PopoverTrigger
+        render={<Button type="button" variant="outline" size="lg" />}
+      >
+        <Check />
+        Feito
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex w-64 flex-col gap-3">
+        <div className="space-y-1.5">
+          <Label htmlFor={`done-${task.id}`} className="text-xs">
+            Quando você fez?
+          </Label>
+          <Input
+            id={`done-${task.id}`}
+            type="date"
+            max={today}
+            value={doneAt}
+            onChange={(e) => setDoneAt(e.target.value)}
+            className={FIELD_CLASS}
+          />
+          <p className="text-[11px] text-muted-foreground">
+            {isValid
+              ? next
+                ? `Próxima em ${formatDueDate(next)}`
+                : 'Registra a execução'
+              : 'Escolha hoje ou um dia anterior'}
+          </p>
+        </div>
+        <Button
+          type="button"
+          disabled={!isValid}
+          onClick={() => {
+            onConfirm(doneAt)
+            setOpen(false)
+          }}
+        >
+          <Check />
+          Registrar
+        </Button>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 function RecurringTaskList({
   items,
   onDone,
@@ -565,7 +660,7 @@ function RecurringTaskList({
   onDelete
 }: {
   items: MaintenanceTask[]
-  onDone: (task: MaintenanceTask) => void
+  onDone: (task: MaintenanceTask, doneAt: string) => void
   onEdit: (task: MaintenanceTask) => void
   onDelete: (task: MaintenanceTask) => void
 }) {
@@ -596,15 +691,10 @@ function RecurringTaskList({
             {due && (
               <Badge variant={overdue ? 'destructive' : 'outline'}>{due}</Badge>
             )}
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              onClick={() => onDone(task)}
-            >
-              <Check />
-              Feito
-            </Button>
+            <MarkDoneButton
+              task={task}
+              onConfirm={(doneAt) => onDone(task, doneAt)}
+            />
             <EditButton title={task.title} onClick={() => onEdit(task)} />
             <DeleteButton title={task.title} onClick={() => onDelete(task)} />
           </li>

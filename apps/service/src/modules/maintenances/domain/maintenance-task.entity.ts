@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { PayloadError } from '@/core/domain/errors/payload-error'
 import { omitUndefined } from '@/core/utils/omit-undefined'
+import { addDaysUtc, startOfDayUtc } from '@/core/utils/utc-date'
 
 export const MAINTENANCE_TASK_PRIORITIES = [
   'NEXT_VISIT',
@@ -26,8 +27,13 @@ export type UpdateMaintenanceTaskPayload = Partial<
   Omit<CreateMaintenanceTaskPayload, 'vehicleId'>
 > & {
   isCompleted?: boolean
-  /** Para tarefas periódicas: registra "feito hoje" e recalcula o vencimento */
+  /** Para tarefas periódicas: registra a execução e recalcula o vencimento */
   markAsDone?: boolean
+  /**
+   * Dia em que a periódica foi feita (com `markAsDone`). Sem ele, vale o momento
+   * atual. Pode ser um dia anterior, mas não futuro.
+   */
+  doneAt?: Date
 }
 
 export interface ListMaintenanceTasksParams {
@@ -91,7 +97,7 @@ export class MaintenanceTask {
   }
 
   update(data: UpdateMaintenanceTaskPayload): void {
-    const { markAsDone, ...rest } = data
+    const { markAsDone, doneAt, ...rest } = data
     const changes = omitUndefined(rest)
     const now = new Date()
 
@@ -108,8 +114,13 @@ export class MaintenanceTask {
       merged.completedAt = null
 
       if (markAsDone) {
-        merged.lastDoneAt = now
-        merged.nextDueDate = MaintenanceTask.addDays(now, merged.intervalDays)
+        const executedAt = doneAt ? MaintenanceTask.toDoneDay(doneAt) : now
+
+        merged.lastDoneAt = executedAt
+        merged.nextDueDate = MaintenanceTask.addDays(
+          executedAt,
+          merged.intervalDays
+        )
       } else if (
         changes.intervalDays !== undefined ||
         changes.targetMonth !== undefined ||
@@ -122,6 +133,21 @@ export class MaintenanceTask {
     }
 
     this._props = MaintenanceTask.normalize(merged)
+  }
+
+  /** Dia de calendário (00:00 UTC); um dia de folga cobre o fuso do celular */
+  private static toDoneDay(date: Date): Date {
+    if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+      throw new PayloadError('doneAt must be a valid date')
+    }
+
+    const day = startOfDayUtc(date)
+
+    if (day > addDaysUtc(startOfDayUtc(new Date()), 1)) {
+      throw new PayloadError('doneAt must not be in the future')
+    }
+
+    return day
   }
 
   private static addDays(date: Date, days: number | null | undefined) {

@@ -143,5 +143,8 @@ export type UpdateMaintenanceTaskDTO = Partial<
   Omit<CreateMaintenanceTaskDTO, 'vehicleId'>
 > & {
   isCompleted?: boolean
+  /** Periódica: registra a execução e recalcula o próximo vencimento */
   markAsDone?: boolean
+  /** Dia em que a periódica foi feita (YYYY-MM-DD); sem ele, vale hoje */
+  doneAt?: string
 }

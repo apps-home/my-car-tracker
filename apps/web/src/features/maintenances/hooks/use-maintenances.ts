@@ -94,15 +94,31 @@ export function useUpdateMaintenanceTask() {
       })
 
       queryClient.setQueriesData<MaintenanceTask[]>({ queryKey }, (tasks) =>
-        tasks?.map((task) =>
-          task.id === id && dto.isCompleted !== undefined
+        tasks?.map((task) => {
+          if (task.id !== id) return task
+
+          if (dto.markAsDone && task.intervalDays) {
+            const doneAt = dto.doneAt
+              ? new Date(`${dto.doneAt}T00:00:00Z`)
+              : new Date()
+            const nextDueDate = new Date(doneAt)
+            nextDueDate.setUTCDate(nextDueDate.getUTCDate() + task.intervalDays)
+
+            return {
+              ...task,
+              lastDoneAt: doneAt.toISOString(),
+              nextDueDate: nextDueDate.toISOString()
+            }
+          }
+
+          return dto.isCompleted !== undefined
             ? {
                 ...task,
                 isCompleted: dto.isCompleted,
                 completedAt: dto.isCompleted ? new Date().toISOString() : null
               }
             : task
-        )
+        })
       )
 
       return { previous }
