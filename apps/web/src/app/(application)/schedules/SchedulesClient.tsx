@@ -21,7 +21,10 @@ import {
   useSchedules,
   useUpdateSchedule
 } from '@/features/schedules/hooks/use-schedules'
-import { ALERT_STATUS_LABELS } from '@/features/schedules/utils/schedule-labels'
+import {
+  ALERT_STATUS_LABELS,
+  sortByUrgency
+} from '@/features/schedules/utils/schedule-labels'
 import { useActiveVehicle } from '@/features/vehicles/hooks/use-active-vehicle'
 import { EmptyState } from '@/shared/components/EmptyState'
 import { NoVehicleState } from '@/shared/components/NoVehicleState'
@@ -62,6 +65,29 @@ export default function SchedulesClient() {
     !!vehicle
   )
   const { mutateAsync: updateSchedule } = useUpdateSchedule()
+
+  const activeSchedules = sortByUrgency(
+    schedules.filter((schedule) => schedule.isActive)
+  )
+  const pausedSchedules = schedules.filter((schedule) => !schedule.isActive)
+
+  function renderCard(schedule: Schedule) {
+    return (
+      <ScheduleCard
+        key={schedule.id}
+        schedule={schedule}
+        onRegister={() => setRegistering(schedule)}
+        onEdit={() => setEditing(schedule)}
+        onToggleActive={() =>
+          updateSchedule({
+            id: schedule.id,
+            dto: { isActive: !schedule.isActive }
+          }).catch(() => undefined)
+        }
+        onDelete={() => setDeleting(schedule)}
+      />
+    )
+  }
   const { mutateAsync: deleteSchedule, isPending: isDeleting } =
     useDeleteSchedule()
 
@@ -129,23 +155,23 @@ export default function SchedulesClient() {
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {schedules.map((schedule) => (
-            <ScheduleCard
-              key={schedule.id}
-              schedule={schedule}
-              onRegister={() => setRegistering(schedule)}
-              onEdit={() => setEditing(schedule)}
-              onToggleActive={() =>
-                updateSchedule({
-                  id: schedule.id,
-                  dto: { isActive: !schedule.isActive }
-                }).catch(() => undefined)
-              }
-              onDelete={() => setDeleting(schedule)}
-            />
-          ))}
-        </div>
+        <>
+          {activeSchedules.length > 0 && (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {activeSchedules.map(renderCard)}
+            </div>
+          )}
+          {pausedSchedules.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h2 className="px-1 font-medium text-muted-foreground text-xs">
+                Pausados ({pausedSchedules.length}) · não geram alertas
+              </h2>
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {pausedSchedules.map(renderCard)}
+              </div>
+            </section>
+          )}
+        </>
       )}
 
       <ScheduleFormDialog

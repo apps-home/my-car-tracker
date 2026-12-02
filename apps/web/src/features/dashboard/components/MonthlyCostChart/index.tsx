@@ -122,7 +122,7 @@ export function MonthlyCostChart({ data, year }: MonthlyCostChartProps) {
                 interval={0}
               />
               <YAxis
-                width={56}
+                width={68}
                 tickLine={false}
                 axisLine={false}
                 tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}

@@ -41,6 +41,13 @@ const BAR_COLORS: Record<ScheduleAlertStatus, string> = {
   OVERDUE: 'bg-destructive'
 }
 
+// Contorno do card: chama atenção para o que está vencendo
+const CARD_RINGS: Record<ScheduleAlertStatus, string | false> = {
+  ON_TRACK: false,
+  DUE_SOON: 'ring-chart-4/60',
+  OVERDUE: 'ring-2 ring-destructive/60'
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000
 
 function ProgressRow({
@@ -164,7 +171,9 @@ export function ScheduleCard({
   return (
     <Card
       data-slot="schedule-card"
-      className={cn(!schedule.isActive && 'opacity-60')}
+      className={cn(
+        schedule.isActive ? CARD_RINGS[schedule.alertStatus] : 'opacity-60'
+      )}
     >
       <CardHeader>
         <CardTitle className="leading-snug">{schedule.title}</CardTitle>
@@ -222,7 +231,7 @@ export function ScheduleCard({
         {time && <ProgressRow icon={CalendarClock} {...time} />}
         {km && <ProgressRow icon={Gauge} {...km} />}
       </CardContent>
-      <CardFooter>
+      <CardFooter className="mt-auto">
         <Button
           variant={schedule.alertStatus === 'ON_TRACK' ? 'outline' : 'default'}
           size="sm"

@@ -14,6 +14,7 @@ import { FUEL_TYPE_LABELS } from '@/features/vehicles/utils/fuel-type-labels'
 import { formatCurrency } from '@/shared/utils/format-currency'
 import { formatDate } from '@/shared/utils/format-date'
 import { formatDecimal, formatKm } from '@/shared/utils/format-number'
+import { MONTH_NAMES } from '@/shared/utils/month-names'
 
 import type { FuelLog } from '../../api/types'
 
@@ -23,82 +24,151 @@ interface FuelLogListProps {
   onDelete: (fuelLog: FuelLog) => void
 }
 
+interface MonthGroup {
+  key: string
+  label: string
+  total: number
+  fuelLogs: FuelLog[]
+}
+
+/** Agrupa por mês (datas em UTC), mantendo a ordem recebida da API */
+function groupByMonth(fuelLogs: FuelLog[]): MonthGroup[] {
+  const groups = new Map<string, MonthGroup>()
+
+  for (const fuelLog of fuelLogs) {
+    const date = new Date(fuelLog.date)
+    const key = `${date.getUTCFullYear()}-${date.getUTCMonth()}`
+    let group = groups.get(key)
+
+    if (!group) {
+      group = {
+        key,
+        label: `${MONTH_NAMES[date.getUTCMonth()]} de ${date.getUTCFullYear()}`,
+        total: 0,
+        fuelLogs: []
+      }
+      groups.set(key, group)
+    }
+
+    group.total += fuelLog.totalCost
+    group.fuelLogs.push(fuelLog)
+  }
+
+  return [...groups.values()]
+}
+
 export function FuelLogList({ fuelLogs, onEdit, onDelete }: FuelLogListProps) {
   return (
-    <ul
-      data-slot="fuel-log-list"
-      className="divide-y rounded-lg border bg-card"
-    >
-      {fuelLogs.map((fuelLog) => (
-        <li key={fuelLog.id} className="flex items-start gap-3 p-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium text-sm">
-                {formatCurrency(fuelLog.totalCost)}
+    <div data-slot="fuel-log-list" className="flex flex-col gap-4">
+      {groupByMonth(fuelLogs).map((group) => (
+        <section key={group.key} className="flex flex-col gap-1.5">
+          <header className="flex items-baseline justify-between px-1 text-xs">
+            <h2 className="font-medium">{group.label}</h2>
+            <span className="text-muted-foreground tabular-nums">
+              {group.fuelLogs.length}{' '}
+              {group.fuelLogs.length === 1 ? 'abastecimento' : 'abastecimentos'}{' '}
+              ·{' '}
+              <span className="font-semibold text-foreground">
+                {formatCurrency(group.total)}
               </span>
-              <Badge variant="outline">
-                {FUEL_TYPE_LABELS[fuelLog.fuelType]}
-              </Badge>
-              {!fuelLog.isFullTank && (
-                <Badge variant="secondary">Parcial</Badge>
-              )}
-              {fuelLog.reimbursedAmount > 0 && (
-                <Badge variant="secondary">
-                  Ajuda {formatCurrency(fuelLog.reimbursedAmount)}
-                  {fuelLog.sharedWith ? ` (${fuelLog.sharedWith})` : ''} · Seu
-                  bolso: {formatCurrency(fuelLog.netCost)}
-                </Badge>
-              )}
-            </div>
-            <p className="text-muted-foreground text-xs">
-              {formatDate(fuelLog.date)} · {formatKm(fuelLog.odometerKm)} ·{' '}
-              {formatDecimal(fuelLog.liters, 2)} L a{' '}
-              {formatCurrency(fuelLog.pricePerLiter)}
-              {fuelLog.gasStationName && ` · ${fuelLog.gasStationName}`}
-              {fuelLog.notes && ` · ${fuelLog.notes}`}
-            </p>
-          </div>
-          <div className="flex flex-col items-end gap-0.5 text-right">
-            {fuelLog.consumptionKmPerLiter !== null ? (
-              <>
-                <span className="font-semibold text-primary text-sm tabular-nums">
-                  {formatDecimal(fuelLog.consumptionKmPerLiter)} km/L
-                </span>
-                <span className="text-[11px] text-muted-foreground">
-                  {formatKm(fuelLog.distanceDrivenKm ?? 0)}
-                  {fuelLog.costPerKm !== null &&
-                    ` · ${formatCurrency(fuelLog.costPerKm)}/km`}
-                </span>
-              </>
-            ) : (
-              <span className="text-[11px] text-muted-foreground">—</span>
-            )}
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button variant="ghost" size="icon-sm" aria-label="Ações" />
-              }
-            >
-              <MoreVertical />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-36 p-1">
-              <DropdownMenuItem
-                onClick={() => onEdit(fuelLog)}
-                className="gap-2 py-2"
-              >
-                <Pencil /> Editar
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => onDelete(fuelLog)}
-                className="gap-2 py-2 text-destructive"
-              >
-                <Trash2 /> Excluir
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </li>
+            </span>
+          </header>
+          <ul className="divide-y rounded-lg border bg-card">
+            {group.fuelLogs.map((fuelLog) => (
+              <FuelLogItem
+                key={fuelLog.id}
+                fuelLog={fuelLog}
+                onEdit={onEdit}
+                onDelete={onDelete}
+              />
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
+  )
+}
+
+function FuelLogItem({
+  fuelLog,
+  onEdit,
+  onDelete
+}: {
+  fuelLog: FuelLog
+  onEdit: (fuelLog: FuelLog) => void
+  onDelete: (fuelLog: FuelLog) => void
+}) {
+  return (
+    <li className="flex items-start gap-3 p-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-sm">
+            {formatCurrency(fuelLog.totalCost)}
+          </span>
+          <Badge variant="outline">{FUEL_TYPE_LABELS[fuelLog.fuelType]}</Badge>
+          {!fuelLog.isFullTank && <Badge variant="secondary">Parcial</Badge>}
+          {fuelLog.reimbursedAmount > 0 && (
+            <Badge variant="secondary">Dividido</Badge>
+          )}
+        </div>
+        {fuelLog.reimbursedAmount > 0 && (
+          <p className="text-xs">
+            Seu bolso:{' '}
+            <span className="font-medium tabular-nums">
+              {formatCurrency(fuelLog.netCost)}
+            </span>
+            <span className="text-muted-foreground">
+              {' '}
+              · ajuda de {formatCurrency(fuelLog.reimbursedAmount)}
+              {fuelLog.sharedWith && ` (${fuelLog.sharedWith})`}
+            </span>
+          </p>
+        )}
+        <p className="text-muted-foreground text-xs">
+          {formatDate(fuelLog.date)} · {formatKm(fuelLog.odometerKm)} ·{' '}
+          {formatDecimal(fuelLog.liters, 2)} L a{' '}
+          {formatCurrency(fuelLog.pricePerLiter)}
+          {fuelLog.gasStationName && ` · ${fuelLog.gasStationName}`}
+          {fuelLog.notes && ` · ${fuelLog.notes}`}
+        </p>
+      </div>
+      <div className="flex flex-col items-end gap-0.5 text-right">
+        {fuelLog.consumptionKmPerLiter !== null ? (
+          <>
+            <span className="font-semibold text-primary text-sm tabular-nums">
+              {formatDecimal(fuelLog.consumptionKmPerLiter)} km/L
+            </span>
+            <span className="text-[11px] text-muted-foreground">
+              {formatKm(fuelLog.distanceDrivenKm ?? 0)}
+              {fuelLog.costPerKm !== null &&
+                ` · ${formatCurrency(fuelLog.costPerKm)}/km`}
+            </span>
+          </>
+        ) : (
+          <span className="text-[11px] text-muted-foreground">—</span>
+        )}
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" size="icon-sm" aria-label="Ações" />}
+        >
+          <MoreVertical />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-36 p-1">
+          <DropdownMenuItem
+            onClick={() => onEdit(fuelLog)}
+            className="gap-2 py-2"
+          >
+            <Pencil /> Editar
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => onDelete(fuelLog)}
+            className="gap-2 py-2 text-destructive"
+          >
+            <Trash2 /> Excluir
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </li>
   )
 }

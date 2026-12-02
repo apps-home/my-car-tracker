@@ -1,4 +1,8 @@
-import type { ScheduleAlertStatus, ScheduleTriggerRule } from '../api/types'
+import type {
+  Schedule,
+  ScheduleAlertStatus,
+  ScheduleTriggerRule
+} from '../api/types'
 
 export const TRIGGER_RULE_LABELS: Record<ScheduleTriggerRule, string> = {
   WHICHEVER_COMES_FIRST: 'Tempo ou km (o que vencer primeiro)',
@@ -64,4 +68,37 @@ export function describeInterval({
   ]
     .filter(Boolean)
     .join(' ou ')
+}
+
+const STATUS_RANK: Record<ScheduleAlertStatus, number> = {
+  OVERDUE: 0,
+  DUE_SOON: 1,
+  ON_TRACK: 2
+}
+
+const AVERAGE_DAYS_PER_MONTH = 30.44
+
+/** Fração do intervalo já consumida (0 a 1+), pelo critério mais adiantado: tempo ou km */
+function consumedRatio(schedule: Schedule): number {
+  const ratios: number[] = []
+
+  if (schedule.intervalMonths && schedule.daysRemaining !== null) {
+    const totalDays = schedule.intervalMonths * AVERAGE_DAYS_PER_MONTH
+    ratios.push(1 - schedule.daysRemaining / totalDays)
+  }
+
+  if (schedule.intervalKm && schedule.kmRemaining !== null) {
+    ratios.push(1 - schedule.kmRemaining / schedule.intervalKm)
+  }
+
+  return ratios.length ? Math.max(...ratios) : 0
+}
+
+/** Vencidos primeiro, depois os próximos e os em dia; dentro do status, o mais adiantado primeiro */
+export function sortByUrgency(schedules: Schedule[]): Schedule[] {
+  return [...schedules].sort(
+    (a, b) =>
+      STATUS_RANK[a.alertStatus] - STATUS_RANK[b.alertStatus] ||
+      consumedRatio(b) - consumedRatio(a)
+  )
 }

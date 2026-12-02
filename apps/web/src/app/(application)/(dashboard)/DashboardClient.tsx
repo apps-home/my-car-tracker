@@ -71,25 +71,36 @@ export default function DashboardClient() {
     parseAsString.withDefault(ALL_YEARS)
   )
 
+  // Visão geral: um ano por vez (o gráfico é mensal), o atual por padrão
+  const [overviewYear, setOverviewYear] = useQueryState(
+    'overviewYear',
+    parseAsString.withDefault(String(currentYear))
+  )
+
   const selectedYearNumber = parseYear(analyticsYear)
+  const overviewYearNumber = Number(overviewYear) || currentYear
+  const isCurrentYear = overviewYearNumber === currentYear
   const chartYear = selectedYearNumber ?? currentYear
 
   const { data: fuelLogs = [], isLoading: isLoadingFuel } = useFuelLogs(
-    { vehicleId: vehicle?.id, year: currentYear },
+    { vehicleId: vehicle?.id, year: overviewYearNumber },
     !!vehicle
   )
   const { data: expenses = [], isLoading: isLoadingExpenses } = useExpenses(
-    { vehicleId: vehicle?.id, year: currentYear },
+    { vehicleId: vehicle?.id, year: overviewYearNumber },
     !!vehicle
   )
   const { data: maintenances = [], isLoading: isLoadingMaintenances } =
-    useMaintenances({ vehicleId: vehicle?.id, year: currentYear }, !!vehicle)
+    useMaintenances(
+      { vehicleId: vehicle?.id, year: overviewYearNumber },
+      !!vehicle
+    )
   const { data: schedules = [] } = useSchedules(
     { vehicleId: vehicle?.id },
     !!vehicle
   )
   const { data: yearSummary } = useFuelLogSummary(
-    vehicle ? { vehicleId: vehicle.id, year: currentYear } : null
+    vehicle ? { vehicleId: vehicle.id, year: overviewYearNumber } : null
   )
   const { data: allTimeSummary } = useFuelLogSummary(
     vehicle ? { vehicleId: vehicle.id } : null
@@ -129,6 +140,14 @@ export default function DashboardClient() {
 
   const monthlyCosts = buildMonthlyCosts(fuelLogs, expenses, maintenances)
   const currentMonth = monthlyCosts[currentMonthIndex]
+  const overviewYearTotal = monthlyCosts.reduce(
+    (sum, month) => sum + month.total,
+    0
+  )
+  const overviewFuelTotal = monthlyCosts.reduce(
+    (sum, month) => sum + month.fuel,
+    0
+  )
   const isLoadingData =
     isLoadingFuel || isLoadingExpenses || isLoadingMaintenances
 
@@ -166,11 +185,19 @@ export default function DashboardClient() {
             </TabsTrigger>
           </TabsList>
 
-          {tab === TABS.ANALYTICS && (
+          {tab === TABS.ANALYTICS ? (
             <FilterSelect
               value={analyticsYear}
               onChange={setAnalyticsYear}
               options={yearOptions()}
+            />
+          ) : (
+            <FilterSelect
+              value={String(overviewYearNumber)}
+              onChange={setOverviewYear}
+              options={yearOptions().filter(
+                (option) => option.value !== ALL_YEARS
+              )}
             />
           )}
         </div>
@@ -189,15 +216,24 @@ export default function DashboardClient() {
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <StatCard
-                  icon={CalendarDays}
-                  label={`Gasto em ${MONTH_NAMES[currentMonthIndex].toLowerCase()}`}
-                  value={formatCurrency(currentMonth.total)}
-                  hint={`Combustível ${formatCurrency(currentMonth.fuel)}`}
-                />
+                {isCurrentYear ? (
+                  <StatCard
+                    icon={CalendarDays}
+                    label={`Gasto em ${MONTH_NAMES[currentMonthIndex].toLowerCase()}`}
+                    value={formatCurrency(currentMonth.total)}
+                    hint={`Combustível ${formatCurrency(currentMonth.fuel)}`}
+                  />
+                ) : (
+                  <StatCard
+                    icon={CalendarDays}
+                    label={`Gasto em ${overviewYearNumber}`}
+                    value={formatCurrency(overviewYearTotal)}
+                    hint={`Combustível ${formatCurrency(overviewFuelTotal)}`}
+                  />
+                )}
                 <StatCard
                   icon={Gauge}
-                  label={`Consumo médio em ${currentYear}`}
+                  label={`Consumo médio em ${overviewYearNumber}`}
                   value={
                     yearSummary?.consumptionKmPerLiter != null
                       ? `${formatDecimal(yearSummary.consumptionKmPerLiter)} km/L`
@@ -213,7 +249,7 @@ export default function DashboardClient() {
                       ? formatCurrency(yearSummary.costPerKm)
                       : '—'
                   }
-                  hint={`Em ${currentYear}`}
+                  hint={`Em ${overviewYearNumber}`}
                 />
                 <StatCard
                   icon={Route}
@@ -226,12 +262,20 @@ export default function DashboardClient() {
 
             <div className="grid gap-4 lg:grid-cols-3">
               <div className="lg:col-span-2">
-                <MonthlyCostChart data={monthlyCosts} year={currentYear} />
+                <MonthlyCostChart
+                  data={monthlyCosts}
+                  year={overviewYearNumber}
+                />
               </div>
               <RecentEntries
                 fuelLogs={fuelLogs}
                 expenses={expenses}
                 maintenances={maintenances}
+                title={
+                  isCurrentYear
+                    ? undefined
+                    : `Últimos lançamentos de ${overviewYearNumber}`
+                }
               />
             </div>
 

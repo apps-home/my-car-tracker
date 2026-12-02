@@ -45,6 +45,9 @@ interface FuelLogFormDialogProps {
   fuelLog?: FuelLog | null
 }
 
+// A partir de 90% da capacidade, o abastecimento provavelmente completou o tanque
+const FULL_TANK_RATIO = 0.9
+
 const NO_PAYMENT = 'NONE'
 
 const FUEL_TYPE_OPTIONS = FUEL_TYPES.map((value) => ({
@@ -150,7 +153,9 @@ function FuelLogForm({
   const [total, setTotal] = useState(toDecimalInput(fuelLog?.totalCost, 2))
   // Qual dos dois o usuário digitou por último decide o que é calculado
   const [lastEdited, setLastEdited] = useState<'liters' | 'total'>('liters')
-  const [isFullTank, setIsFullTank] = useState(fuelLog?.isFullTank ?? true)
+  const [isFullTank, setIsFullTank] = useState(fuelLog?.isFullTank ?? false)
+  // Depois que o usuário mexe no checkbox, a sugestão automática para
+  const [isFullTankTouched, setIsFullTankTouched] = useState(!!fuelLog)
   const [reimbursed, setReimbursed] = useState(
     fuelLog?.reimbursedAmount ? toDecimalInput(fuelLog.reimbursedAmount, 2) : ''
   )
@@ -168,12 +173,23 @@ function FuelLogForm({
     useUpdateFuelLog()
   const isPending = isCreating || isUpdating
 
+  /** Num abastecimento novo, marca "tanque cheio" quando os litros chegam a 90% do tanque */
+  function suggestFullTank(litersValue: number | null) {
+    const capacity = vehicle.fuelTankCapacityLiters
+
+    if (isFullTankTouched || !capacity || !litersValue) return
+
+    setIsFullTank(litersValue >= capacity * FULL_TANK_RATIO)
+  }
+
   function handleLitersChange(value: string) {
     setLiters(value)
     setLastEdited('liters')
 
     const litersValue = parseDecimal(value)
     const priceValue = parseDecimal(price)
+
+    suggestFullTank(litersValue)
 
     if (litersValue && priceValue) {
       setTotal(toDecimalInput(round(litersValue * priceValue, 2), 2))
@@ -190,7 +206,9 @@ function FuelLogForm({
     const totalValue = parseDecimal(total)
 
     if (lastEdited === 'total' && totalValue) {
-      setLiters(toDecimalInput(round(totalValue / priceValue, 3), 3))
+      const computedLiters = round(totalValue / priceValue, 3)
+      setLiters(toDecimalInput(computedLiters, 3))
+      suggestFullTank(computedLiters)
     } else if (litersValue) {
       setTotal(toDecimalInput(round(litersValue * priceValue, 2), 2))
     }
@@ -204,7 +222,9 @@ function FuelLogForm({
     const priceValue = parseDecimal(price)
 
     if (totalValue && priceValue) {
-      setLiters(toDecimalInput(round(totalValue / priceValue, 3), 3))
+      const computedLiters = round(totalValue / priceValue, 3)
+      setLiters(toDecimalInput(computedLiters, 3))
+      suggestFullTank(computedLiters)
     }
   }
 
@@ -346,15 +366,23 @@ function FuelLogForm({
           onChange={(e) => handleTotalChange(e.target.value)}
         />
       </FormField>
-      <div className="flex items-center gap-2 self-center pt-4">
-        <Checkbox
-          id="fuel-full-tank"
-          checked={isFullTank}
-          onCheckedChange={(checked) => setIsFullTank(checked === true)}
-        />
-        <Label htmlFor="fuel-full-tank" className="text-xs">
-          Completei o tanque
-        </Label>
+      <div className="flex flex-col gap-1 self-center pt-4">
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="fuel-full-tank"
+            checked={isFullTank}
+            onCheckedChange={(checked) => {
+              setIsFullTank(checked === true)
+              setIsFullTankTouched(true)
+            }}
+          />
+          <Label htmlFor="fuel-full-tank" className="text-xs">
+            Completei o tanque
+          </Label>
+        </div>
+        <p className="text-[11px] text-muted-foreground leading-snug">
+          Necessário para calcular o km/L
+        </p>
       </div>
       <FormField id="fuel-station" label="Posto">
         <Input

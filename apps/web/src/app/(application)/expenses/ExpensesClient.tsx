@@ -25,9 +25,10 @@ import { useActiveVehicle } from '@/features/vehicles/hooks/use-active-vehicle'
 import { EmptyState } from '@/shared/components/EmptyState'
 import { NoVehicleState } from '@/shared/components/NoVehicleState'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { PeriodFilter } from '@/shared/components/PeriodFilter'
 import { useDebouncedValue } from '@/shared/hooks/use-debounced-value'
+import { usePeriodFilter } from '@/shared/hooks/use-period-filter'
 import { formatCurrency } from '@/shared/utils/format-currency'
-import { parseYear, yearOptions } from '@/shared/utils/year-options'
 
 const ALL_CATEGORIES = 'all'
 
@@ -42,10 +43,7 @@ const CATEGORY_OPTIONS = [
 export default function ExpensesClient() {
   const { vehicle, isLoading: isLoadingVehicle } = useActiveVehicle()
 
-  const [year, setYear] = useQueryState(
-    'year',
-    parseAsString.withDefault(String(new Date().getFullYear()))
-  )
+  const periodFilter = usePeriodFilter()
   const [categoryFilter, setCategoryFilter] = useQueryState(
     'category',
     parseAsString.withDefault(ALL_CATEGORIES)
@@ -68,7 +66,7 @@ export default function ExpensesClient() {
     {
       vehicleId: vehicle?.id,
       category,
-      year: parseYear(year),
+      ...periodFilter.period,
       search: debouncedSearch.trim() || undefined
     },
     !!vehicle
@@ -109,7 +107,7 @@ export default function ExpensesClient() {
       />
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <FilterSelect value={year} onChange={setYear} options={yearOptions()} />
+        <PeriodFilter filter={periodFilter} />
         <FilterSelect
           value={categoryFilter}
           onChange={setCategoryFilter}

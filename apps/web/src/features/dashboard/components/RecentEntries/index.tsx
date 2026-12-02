@@ -22,6 +22,7 @@ interface RecentEntriesProps {
   expenses: Expense[]
   maintenances?: Maintenance[]
   limit?: number
+  title?: string
 }
 
 interface Entry {
@@ -38,7 +39,8 @@ export function RecentEntries({
   fuelLogs,
   expenses,
   maintenances = [],
-  limit = 6
+  limit = 6,
+  title = 'Últimos lançamentos'
 }: RecentEntriesProps) {
   const entries: Entry[] = [
     ...fuelLogs.map((fuelLog) => ({
@@ -78,7 +80,7 @@ export function RecentEntries({
   return (
     <Card data-slot="recent-entries">
       <CardHeader>
-        <CardTitle>Últimos lançamentos</CardTitle>
+        <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent>
         {entries.length === 0 ? (

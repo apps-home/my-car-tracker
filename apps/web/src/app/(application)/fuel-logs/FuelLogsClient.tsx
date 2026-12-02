@@ -24,9 +24,10 @@ import { FUEL_TYPE_LABELS } from '@/features/vehicles/utils/fuel-type-labels'
 import { EmptyState } from '@/shared/components/EmptyState'
 import { NoVehicleState } from '@/shared/components/NoVehicleState'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { PeriodFilter } from '@/shared/components/PeriodFilter'
+import { usePeriodFilter } from '@/shared/hooks/use-period-filter'
 import { formatCurrency } from '@/shared/utils/format-currency'
 import { formatDate } from '@/shared/utils/format-date'
-import { parseYear, yearOptions } from '@/shared/utils/year-options'
 
 const ALL_FUELS = 'all'
 
@@ -38,10 +39,7 @@ const FUEL_OPTIONS = [
 export default function FuelLogsClient() {
   const { vehicle, isLoading: isLoadingVehicle } = useActiveVehicle()
 
-  const [year, setYear] = useQueryState(
-    'year',
-    parseAsString.withDefault(String(new Date().getFullYear()))
-  )
+  const periodFilter = usePeriodFilter()
   const [fuel, setFuel] = useQueryState(
     'fuel',
     parseAsString.withDefault(ALL_FUELS)
@@ -53,7 +51,7 @@ export default function FuelLogsClient() {
   const [editing, setEditing] = useState<FuelLog | null>(null)
   const [deleting, setDeleting] = useState<FuelLog | null>(null)
 
-  const period = { year: parseYear(year) }
+  const { period } = periodFilter
   const fuelType = fuel === ALL_FUELS ? undefined : (fuel as FuelType)
 
   const { data: fuelLogs = [], isLoading } = useFuelLogs(
@@ -101,7 +99,7 @@ export default function FuelLogsClient() {
       />
 
       <div className="flex flex-col gap-2 sm:flex-row">
-        <FilterSelect value={year} onChange={setYear} options={yearOptions()} />
+        <PeriodFilter filter={periodFilter} />
         <FilterSelect value={fuel} onChange={setFuel} options={FUEL_OPTIONS} />
       </div>
 

@@ -29,9 +29,12 @@ import { useActiveVehicle } from '@/features/vehicles/hooks/use-active-vehicle'
 import { EmptyState } from '@/shared/components/EmptyState'
 import { NoVehicleState } from '@/shared/components/NoVehicleState'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { PeriodFilter } from '@/shared/components/PeriodFilter'
 import { useDebouncedValue } from '@/shared/hooks/use-debounced-value'
+import { usePeriodFilter } from '@/shared/hooks/use-period-filter'
 import { formatCurrency } from '@/shared/utils/format-currency'
-import { ALL_YEARS, parseYear, yearOptions } from '@/shared/utils/year-options'
+import { ALL_MONTHS } from '@/shared/utils/month-options'
+import { ALL_YEARS } from '@/shared/utils/year-options'
 
 const ALL_TYPES = 'all'
 
@@ -47,10 +50,10 @@ export default function MaintenancesClient() {
   const { vehicle, isLoading: isLoadingVehicle } = useActiveVehicle()
 
   // Histórico de oficina: por padrão mostra todos os anos
-  const [year, setYear] = useQueryState(
-    'year',
-    parseAsString.withDefault(ALL_YEARS)
-  )
+  const periodFilter = usePeriodFilter({
+    defaultYear: ALL_YEARS,
+    defaultMonth: ALL_MONTHS
+  })
   const [typeFilter, setTypeFilter] = useQueryState(
     'type',
     parseAsString.withDefault(ALL_TYPES)
@@ -70,7 +73,7 @@ export default function MaintenancesClient() {
       vehicleId: vehicle?.id,
       type:
         typeFilter === ALL_TYPES ? undefined : (typeFilter as MaintenanceType),
-      year: parseYear(year),
+      ...periodFilter.period,
       search: debouncedSearch.trim() || undefined
     },
     !!vehicle
@@ -113,7 +116,7 @@ export default function MaintenancesClient() {
       />
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <FilterSelect value={year} onChange={setYear} options={yearOptions()} />
+        <PeriodFilter filter={periodFilter} />
         <FilterSelect
           value={typeFilter}
           onChange={setTypeFilter}
