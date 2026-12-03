@@ -75,3 +75,10 @@ my-car-tracker/
 - Deploys run on push to `main` (with path filters and `deploy` in the commit message) or manual trigger via `workflow_dispatch`.
 - Builds are created via Docker with root context (`context: .`) and checkout with `submodules: recursive`: push the submodules before pushing a commit that moves their pointers.
 - Images are published to GitHub Container Registry (`ghcr.io/<owner>/my-car-tracker-api` and `my-car-tracker-web`).
+- **Checkout das libs privadas:** o `actions/checkout` usa o secret `SUBMODULES_TOKEN` (token fine-grained, Contents: Read-only
+  nos apps e nas libs). **Ele vence em 04/12/2027**: depois disso o checkout falha com `repository 'https://github.com/apps-home/lib-...' not found`.
+  Regenere o token e salve com `gh secret set SUBMODULES_TOKEN --repo apps-home/<repo>` no finance-assets e no my-car-tracker.
+- **O repositório do app precisa ser público:** a org `apps-home` está no plano Free, que não entrega secrets e variáveis da
+  organização a repositórios privados (o login no `ghcr.io` falha com `Password required`). As libs continuam privadas.
+  Detalhes no cabeçalho de `.github/workflows/deploy-*.yml`.
+

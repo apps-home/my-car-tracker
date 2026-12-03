@@ -1,3 +1,21 @@
+# ⚠️ Pré-requisitos do checkout e dos secrets (se o workflow falhar, confira aqui):
+#
+# 1. SUBMODULES_TOKEN (secret do repositório) — VENCE EM 04/12/2027.
+#    Token fine-grained da conta pessoal, owner `apps-home`, com Contents: Read-only em
+#    finance-assets, my-car-tracker, lib-auth, lib-ui, lib-finance-assets-db e lib-my-car-tracker-db.
+#    As libs são privadas e o GITHUB_TOKEN só lê o próprio repositório.
+#    Sintoma de token vencido: falha em "Checkout do código" com
+#    "fatal: repository 'https://github.com/apps-home/lib-...' not found".
+#    Correção: GitHub → Settings → Developer settings → Fine-grained tokens → SUBMODULES_TOKEN →
+#    Regenerate token, e salvar o novo valor nos dois repositórios:
+#      gh secret set SUBMODULES_TOKEN --repo apps-home/finance-assets
+#      gh secret set SUBMODULES_TOKEN --repo apps-home/my-car-tracker
+#
+# 2. Este repositório precisa ser PÚBLICO. A org `apps-home` está no plano Free, que não entrega
+#    secrets e variáveis da organização (GHCR_PASSWORD, ORACLE_*, chaves de API, NOVU_*, REDIS_*...)
+#    a repositórios privados. Sintoma: "Login no GitHub Container Registry" falha com
+#    "Password required". As libs podem continuar privadas.
+
 name: Workflow - My Car Tracker (Service)
 
 on:
