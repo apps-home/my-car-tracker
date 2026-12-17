@@ -14,6 +14,8 @@ export const auth = createAuth({
   prisma,
   // Em produção o acesso chega pelo Cloudflare, que grava o IP real do cliente neste header (rate limit por IP)
   ipAddressHeaders: ['cf-connecting-ip'],
+  // Sem TURNSTILE_SECRET_KEY o captcha fica desligado (dev)
+  turnstile: { secretKey: env.TURNSTILE_SECRET_KEY },
   async sendResetPassword(data) {
     await n8nApiClient.post('/webhook/my-car-tracker/send-reset-password', {
       data

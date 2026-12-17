@@ -13,10 +13,16 @@ import { Checkbox } from '@lib/ui/components/checkbox'
 import { Input } from '@lib/ui/components/input'
 import { Label } from '@lib/ui/components/label'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { AppLogo } from '@/shared/components/AppLogo'
+import {
+  Captcha,
+  type CaptchaHandle,
+  captchaHeaders,
+  isCaptchaEnabled
+} from '@/shared/components/Captcha'
 import { signUp } from '@/shared/lib/auth-client'
 
 export default function SignUpPage() {
@@ -27,6 +33,10 @@ export default function SignUpPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [acceptTerms, setAcceptTerms] = useState(false)
   const [isPending, setIsPending] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const captchaRef = useRef<CaptchaHandle>(null)
+
+  const isCaptchaPending = isCaptchaEnabled && !captchaToken
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -56,12 +66,14 @@ export default function SignUpPage() {
     const { data, error } = await signUp.email({
       name,
       email,
-      password
+      password,
+      fetchOptions: { headers: captchaHeaders(captchaToken) }
     })
 
     setIsPending(false)
 
     if (error) {
+      captchaRef.current?.reset()
       toast.error(error.message || 'Erro ao criar conta')
       return
     }
@@ -148,10 +160,16 @@ export default function SignUpPage() {
                 Aceito os termos de uso e política de privacidade
               </Label>
             </div>
+
+            <Captcha ref={captchaRef} onChange={setCaptchaToken} />
           </CardContent>
 
           <CardFooter className="flex flex-col gap-4">
-            <Button type="submit" className="w-full" disabled={isPending}>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={isPending || isCaptchaPending}
+            >
               {isPending ? 'Criando conta...' : 'Criar conta'}
             </Button>
 

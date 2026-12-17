@@ -13,16 +13,26 @@ import { Input } from '@lib/ui/components/input'
 import { Label } from '@lib/ui/components/label'
 import { ArrowLeft, Mail } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { AppLogo } from '@/shared/components/AppLogo'
+import {
+  Captcha,
+  type CaptchaHandle,
+  captchaHeaders,
+  isCaptchaEnabled
+} from '@/shared/components/Captcha'
 import { requestPasswordReset } from '@/shared/lib/auth-client'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [isPending, setIsPending] = useState(false)
   const [isEmailSent, setIsEmailSent] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const captchaRef = useRef<CaptchaHandle>(null)
+
+  const isCaptchaPending = isCaptchaEnabled && !captchaToken
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -37,10 +47,12 @@ export default function ForgotPasswordPage() {
     try {
       const { error } = await requestPasswordReset({
         email,
-        redirectTo: '/reset-password'
+        redirectTo: '/reset-password',
+        fetchOptions: { headers: captchaHeaders(captchaToken) }
       })
 
       if (error) {
+        captchaRef.current?.reset()
         toast.error(error.message || 'Erro ao enviar e-mail de recuperação')
         return
       }
@@ -131,10 +143,16 @@ export default function ForgotPasswordPage() {
                 disabled={isPending}
               />
             </div>
+
+            <Captcha ref={captchaRef} onChange={setCaptchaToken} />
           </CardContent>
 
           <CardFooter className="flex flex-col gap-4">
-            <Button type="submit" className="w-full" disabled={isPending}>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={isPending || isCaptchaPending}
+            >
               {isPending ? 'Enviando...' : 'Enviar link de recuperação'}
             </Button>
 

@@ -13,10 +13,16 @@ import { Checkbox } from '@lib/ui/components/checkbox'
 import { Input } from '@lib/ui/components/input'
 import { Label } from '@lib/ui/components/label'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { AppLogo } from '@/shared/components/AppLogo'
+import {
+  Captcha,
+  type CaptchaHandle,
+  captchaHeaders,
+  isCaptchaEnabled
+} from '@/shared/components/Captcha'
 import { signIn } from '@/shared/lib/auth-client'
 
 export default function SignInPage() {
@@ -25,6 +31,10 @@ export default function SignInPage() {
   const [password, setPassword] = useState('')
   const [rememberMe, setRememberMe] = useState(false)
   const [isPending, setIsPending] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const captchaRef = useRef<CaptchaHandle>(null)
+
+  const isCaptchaPending = isCaptchaEnabled && !captchaToken
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -39,12 +49,15 @@ export default function SignInPage() {
     const { data, error } = await signIn.email({
       email,
       password,
-      rememberMe
+      rememberMe,
+      fetchOptions: { headers: captchaHeaders(captchaToken) }
     })
 
     setIsPending(false)
 
     if (error) {
+      // O token do Turnstile vale para uma verificação só
+      captchaRef.current?.reset()
       toast.error(error.message || 'Erro ao fazer login')
       return
     }
@@ -115,10 +128,16 @@ export default function SignInPage() {
                 Lembrar de mim
               </Label>
             </div>
+
+            <Captcha ref={captchaRef} onChange={setCaptchaToken} />
           </CardContent>
 
           <CardFooter className="flex flex-col gap-4">
-            <Button type="submit" className="w-full" disabled={isPending}>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={isPending || isCaptchaPending}
+            >
               {isPending ? 'Entrando...' : 'Entrar'}
             </Button>
 
