@@ -689,7 +689,14 @@ function RecurringTaskList({
               )}
             </div>
             {due && (
-              <Badge variant={overdue ? 'destructive' : 'outline'}>{due}</Badge>
+              <div className="flex flex-col items-end gap-0.5">
+                <span className="text-muted-foreground text-xs">
+                  {overdue ? 'Venceu em' : 'Próxima em'}
+                </span>
+                <Badge variant={overdue ? 'destructive' : 'outline'}>
+                  {due}
+                </Badge>
+              </div>
             )}
             <MarkDoneButton
               task={task}

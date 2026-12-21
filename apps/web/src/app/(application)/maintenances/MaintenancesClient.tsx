@@ -148,8 +148,8 @@ export default function MaintenancesClient() {
         </span>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="grid gap-4 lg:grid-cols-5">
+        <div className="lg:col-span-3">
           {isLoading ? (
             <Skeleton className="h-64" />
           ) : maintenances.length === 0 ? (
@@ -175,7 +175,7 @@ export default function MaintenancesClient() {
             />
           )}
         </div>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 lg:col-span-2">
           <MaintenanceTasksCard vehicleId={vehicle.id} tasks={tasks} />
           <WarrantiesCard warranties={warranties} />
         </div>
