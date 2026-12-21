@@ -8,7 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from '@lib/ui/components/dropdown-menu'
-import { MoreVertical, Pencil, Trash2 } from 'lucide-react'
+import { MoreVertical, Pencil, RotateCw, Trash2 } from 'lucide-react'
 
 import { formatCurrency } from '@/shared/utils/format-currency'
 import { formatDate } from '@/shared/utils/format-date'
@@ -24,10 +24,16 @@ import {
 interface ExpenseListProps {
   expenses: Expense[]
   onEdit: (expense: Expense) => void
+  onRelaunch: (expense: Expense) => void
   onDelete: (expense: Expense) => void
 }
 
-export function ExpenseList({ expenses, onEdit, onDelete }: ExpenseListProps) {
+export function ExpenseList({
+  expenses,
+  onEdit,
+  onRelaunch,
+  onDelete
+}: ExpenseListProps) {
   return (
     <ul data-slot="expense-list" className="divide-y rounded-lg border bg-card">
       {expenses.map((expense) => {
@@ -67,12 +73,18 @@ export function ExpenseList({ expenses, onEdit, onDelete }: ExpenseListProps) {
               >
                 <MoreVertical />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-36 p-1">
+              <DropdownMenuContent align="end" className="w-40 p-1">
                 <DropdownMenuItem
                   onClick={() => onEdit(expense)}
                   className="gap-2 py-2"
                 >
                   <Pencil /> Editar
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => onRelaunch(expense)}
+                  className="gap-2 py-2"
+                >
+                  <RotateCw /> Relançar
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => onDelete(expense)}

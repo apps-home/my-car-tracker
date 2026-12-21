@@ -47,6 +47,8 @@ interface ExpenseFormDialogProps {
   vehicle: Vehicle
   /** Sem despesa, o formulário registra uma nova */
   expense?: Expense | null
+  /** Despesa a relançar: novo registro com os dados dela, um ano depois */
+  relaunchOf?: Expense | null
   defaultCategory?: ExpenseCategory
 }
 
@@ -69,25 +71,52 @@ function toCurrencyInput(value: number) {
   return formatCurrencyInput(value.toFixed(2))
 }
 
+/** Mesmo dia do ano seguinte (29/02 vira 28/02 em ano não bissexto) */
+function addOneYear(day: string) {
+  const [year, month, date] = day.split('-').map(Number)
+  const lastDay = new Date(Date.UTC(year + 1, month, 0)).getUTCDate()
+
+  return [
+    String(year + 1),
+    String(month).padStart(2, '0'),
+    String(Math.min(date, lastDay)).padStart(2, '0')
+  ].join('-')
+}
+
+/** "IPVA 2026" vira "IPVA 2027" */
+function bumpYears(text: string) {
+  return text.replace(/\b20\d{2}\b/g, (year) => String(Number(year) + 1))
+}
+
 export function ExpenseFormDialog({
   open,
   onOpenChange,
   vehicle,
   expense,
+  relaunchOf,
   defaultCategory
 }: ExpenseFormDialogProps) {
   return (
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={expense ? 'Editar despesa' : 'Nova despesa'}
+      title={
+        expense
+          ? 'Editar despesa'
+          : relaunchOf
+            ? 'Relançar despesa'
+            : 'Nova despesa'
+      }
       description={vehicle.name}
     >
       {open && (
         <ExpenseForm
-          key={expense?.id ?? 'new'}
+          key={
+            expense?.id ?? (relaunchOf ? `relaunch-${relaunchOf.id}` : 'new')
+          }
           vehicle={vehicle}
           expense={expense}
+          relaunchOf={relaunchOf}
           defaultCategory={defaultCategory}
           onDone={() => onOpenChange(false)}
         />
@@ -99,36 +128,50 @@ export function ExpenseFormDialog({
 function ExpenseForm({
   vehicle,
   expense,
+  relaunchOf,
   defaultCategory,
   onDone
 }: {
   vehicle: Vehicle
   expense?: Expense | null
+  relaunchOf?: Expense | null
   defaultCategory?: ExpenseCategory
   onDone: () => void
 }) {
+  // Ao relançar, o km não vem junto: o do ano passado não vale para o novo lançamento
+  const source = expense ?? relaunchOf
   const [category, setCategory] = useState<ExpenseCategory>(
-    expense?.category ?? defaultCategory ?? 'TOLL'
+    source?.category ?? defaultCategory ?? 'TOLL'
   )
   const [date, setDate] = useState(
-    expense ? toDateInputValue(expense.date) : todayDateInputValue()
+    expense
+      ? toDateInputValue(expense.date)
+      : relaunchOf
+        ? addOneYear(toDateInputValue(relaunchOf.date))
+        : todayDateInputValue()
   )
   const [amount, setAmount] = useState(
-    expense ? toCurrencyInput(expense.amount) : ''
+    source ? toCurrencyInput(source.amount) : ''
   )
-  const [description, setDescription] = useState(expense?.description ?? '')
+  const [description, setDescription] = useState(
+    expense
+      ? expense.description
+      : relaunchOf
+        ? bumpYears(relaunchOf.description)
+        : ''
+  )
   const [locationOrRoute, setLocationOrRoute] = useState(
-    expense?.locationOrRoute ?? ''
+    source?.locationOrRoute ?? ''
   )
   const [odometerKm, setOdometerKm] = useState(
     expense?.odometerKm != null ? String(expense.odometerKm) : ''
   )
   const [paymentMethod, setPaymentMethod] = useState<string>(
-    expense?.paymentMethod ?? NO_PAYMENT
+    source?.paymentMethod ?? NO_PAYMENT
   )
 
   const { data: suggestions = [] } = useExpenseSuggestions(
-    expense ? null : { vehicleId: vehicle.id }
+    source ? null : { vehicleId: vehicle.id }
   )
   const { mutateAsync: createExpense, isPending: isCreating } =
     useCreateExpense()

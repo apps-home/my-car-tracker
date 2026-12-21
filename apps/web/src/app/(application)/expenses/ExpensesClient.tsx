@@ -54,6 +54,7 @@ export default function ExpensesClient() {
     parseAsBoolean.withDefault(false)
   )
   const [editing, setEditing] = useState<Expense | null>(null)
+  const [relaunching, setRelaunching] = useState<Expense | null>(null)
   const [deleting, setDeleting] = useState<Expense | null>(null)
 
   const debouncedSearch = useDebouncedValue(search)
@@ -147,20 +148,23 @@ export default function ExpensesClient() {
         <ExpenseList
           expenses={expenses}
           onEdit={setEditing}
+          onRelaunch={setRelaunching}
           onDelete={setDeleting}
         />
       )}
 
       <ExpenseFormDialog
-        open={isCreating || !!editing}
+        open={isCreating || !!editing || !!relaunching}
         onOpenChange={(open) => {
           if (!open) {
             setIsCreating(null)
             setEditing(null)
+            setRelaunching(null)
           }
         }}
         vehicle={vehicle}
         expense={editing}
+        relaunchOf={relaunching}
         defaultCategory={category}
       />
 
