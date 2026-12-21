@@ -1,13 +1,16 @@
 export const ALL_YEARS = 'all'
 
-/** "Todos" e os últimos `count` anos, do atual para trás */
-export function yearOptions(count = 6) {
-  const current = new Date().getFullYear()
+/**
+ * "Todos", `ahead` anos futuros (despesas e manutenções aceitam data futura,
+ * como o IPVA do ano que vem) e os últimos `count` anos, do mais novo para trás
+ */
+export function yearOptions(count = 6, ahead = 2) {
+  const newest = new Date().getFullYear() + ahead
 
   return [
     { value: ALL_YEARS, label: 'Todos os anos' },
-    ...Array.from({ length: count }, (_, index) => {
-      const year = String(current - index)
+    ...Array.from({ length: count + ahead }, (_, index) => {
+      const year = String(newest - index)
       return { value: year, label: year }
     })
   ]

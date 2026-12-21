@@ -37,7 +37,7 @@ const EXAMPLE = `NOVEMBRO:
 * ÓLEO 5w30
 * 2 PNEUS (DIANTEIRO)`
 
-const YEAR_OPTIONS = yearOptions(10).slice(1)
+const YEAR_OPTIONS = yearOptions(10, 0).slice(1)
 
 export default function ImportClient() {
   const { vehicle, isLoading: isLoadingVehicle } = useActiveVehicle()
