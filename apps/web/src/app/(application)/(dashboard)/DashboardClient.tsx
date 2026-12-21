@@ -25,6 +25,7 @@ import { MaintenanceAlertsCard } from '@/features/dashboard/components/Maintenan
 import { MonthlyCostChart } from '@/features/dashboard/components/MonthlyCostChart'
 import { RecentEntries } from '@/features/dashboard/components/RecentEntries'
 import { TcoBreakdownCard } from '@/features/dashboard/components/TcoBreakdownCard'
+import { UpcomingTasksCard } from '@/features/dashboard/components/UpcomingTasksCard'
 import {
   useAnalyticsOverview,
   useMonthlyCosts
@@ -39,7 +40,10 @@ import {
   useFuelLogSummary,
   useFuelLogs
 } from '@/features/fuel-logs/hooks/use-fuel-logs'
-import { useMaintenances } from '@/features/maintenances/hooks/use-maintenances'
+import {
+  useMaintenances,
+  useMaintenanceTasks
+} from '@/features/maintenances/hooks/use-maintenances'
 import { useSchedules } from '@/features/schedules/hooks/use-schedules'
 import { useActiveVehicle } from '@/features/vehicles/hooks/use-active-vehicle'
 import { NoVehicleState } from '@/shared/components/NoVehicleState'
@@ -95,6 +99,7 @@ export default function DashboardClient() {
       { vehicleId: vehicle?.id, year: overviewYearNumber },
       !!vehicle
     )
+  const { data: tasks = [] } = useMaintenanceTasks(vehicle?.id)
   const { data: schedules = [] } = useSchedules(
     { vehicleId: vehicle?.id },
     !!vehicle
@@ -281,10 +286,14 @@ export default function DashboardClient() {
 
             <div className="grid gap-4 lg:grid-cols-2">
               <MaintenanceAlertsCard schedules={schedules} />
-              {allTimeSummary && (
-                <EthanolComparatorCard summary={allTimeSummary} />
-              )}
+              <UpcomingTasksCard tasks={tasks} />
             </div>
+
+            {allTimeSummary && (
+              <div className="grid gap-4 lg:grid-cols-2">
+                <EthanolComparatorCard summary={allTimeSummary} />
+              </div>
+            )}
           </Activity>
         </TabsContent>
 

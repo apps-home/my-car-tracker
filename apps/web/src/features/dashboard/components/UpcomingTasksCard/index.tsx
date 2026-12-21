@@ -1,0 +1,120 @@
+import { Badge } from '@lib/ui/components/badge'
+import { buttonVariants } from '@lib/ui/components/button'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle
+} from '@lib/ui/components/card'
+import { ClipboardList } from 'lucide-react'
+import Link from 'next/link'
+
+import type { MaintenanceTask } from '@/features/maintenances/api/types'
+import { formatDate } from '@/shared/utils/format-date'
+
+interface UpcomingTasksCardProps {
+  tasks: MaintenanceTask[]
+  limit?: number
+}
+
+interface DatedTask {
+  task: MaintenanceTask
+  /** Data usada na ordenação e para saber se já passou */
+  date: Date
+  label: string
+}
+
+/** Pendências com data: periódicas (próximo vencimento) e as com mês/ano alvo */
+function toDatedTask(task: MaintenanceTask): DatedTask | null {
+  if (task.isCompleted) return null
+
+  if (task.priority === 'RECURRING') {
+    if (!task.nextDueDate) return null
+
+    return {
+      task,
+      date: new Date(task.nextDueDate),
+      label: formatDate(task.nextDueDate)
+    }
+  }
+
+  if (!task.targetYear) return null
+
+  // Sem mês, vale o fim do ano; com mês, o fim desse mês
+  const month = task.targetMonth ?? 12
+
+  return {
+    task,
+    date: new Date(Date.UTC(task.targetYear, month, 0, 23, 59, 59)),
+    label: task.targetMonth
+      ? `${String(task.targetMonth).padStart(2, '0')}/${task.targetYear}`
+      : String(task.targetYear)
+  }
+}
+
+/** Lembrete das tarefas da oficina que têm data e ainda não foram concluídas */
+export function UpcomingTasksCard({
+  tasks,
+  limit = 8
+}: UpcomingTasksCardProps) {
+  const now = Date.now()
+
+  const dated = tasks
+    .map(toDatedTask)
+    .filter((item): item is DatedTask => item !== null)
+    .sort((a, b) => a.date.getTime() - b.date.getTime())
+
+  return (
+    <Card data-slot="upcoming-tasks-card">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <ClipboardList className="size-4 text-primary" />
+          Para fazer na oficina
+        </CardTitle>
+        <CardDescription>
+          {dated.length === 0
+            ? 'Nenhuma tarefa com data'
+            : `${dated.length} com data, da mais próxima para a mais distante`}
+        </CardDescription>
+        <CardAction>
+          <Link
+            href="/maintenances"
+            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+          >
+            Ver tarefas
+          </Link>
+        </CardAction>
+      </CardHeader>
+      {dated.length > 0 && (
+        <CardContent>
+          <ul className="divide-y text-xs">
+            {dated.slice(0, limit).map(({ task, date, label }) => (
+              <li key={task.id} className="flex items-center gap-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <p className="break-words font-medium">{task.title}</p>
+                  {task.notes && (
+                    <p className="break-words text-muted-foreground text-xs">
+                      {task.notes}
+                    </p>
+                  )}
+                </div>
+                <Badge
+                  variant={date.getTime() < now ? 'destructive' : 'outline'}
+                >
+                  {label}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+          {dated.length > limit && (
+            <p className="mt-2 text-muted-foreground text-xs">
+              + {dated.length - limit} nas tarefas da oficina
+            </p>
+          )}
+        </CardContent>
+      )}
+    </Card>
+  )
+}
