@@ -552,14 +552,14 @@ function TaskList({
             <div className="min-w-0 flex-1">
               <span
                 className={cn(
-                  'block truncate font-medium',
+                  'block break-words font-medium',
                   task.isCompleted && 'text-muted-foreground line-through'
                 )}
               >
                 {task.title}
               </span>
               {task.notes && (
-                <span className="block truncate text-muted-foreground text-xs">
+                <span className="block break-words text-muted-foreground text-xs">
                   {task.notes}
                 </span>
               )}
@@ -674,14 +674,16 @@ function RecurringTaskList({
             className="flex flex-wrap items-center gap-2 px-3 py-2"
           >
             <div className="min-w-0 flex-1 basis-40">
-              <span className="block truncate font-medium">{task.title}</span>
-              <span className="block truncate text-muted-foreground text-xs">
+              <span className="block break-words font-medium">
+                {task.title}
+              </span>
+              <span className="block break-words text-muted-foreground text-xs">
                 {formatInterval(task.intervalDays)}
                 {task.lastDoneAt &&
                   ` · feito em ${formatDueDate(task.lastDoneAt)}`}
               </span>
               {task.notes && (
-                <span className="block truncate text-muted-foreground text-xs">
+                <span className="block break-words text-muted-foreground text-xs">
                   {task.notes}
                 </span>
               )}
