@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { PayloadError } from '@/core/domain/errors/payload-error'
 import { omitUndefined } from '@/core/utils/omit-undefined'
 import { round } from '@/core/utils/round'
-import { addDaysUtc, addMonthsUtc, startOfDayUtc } from '@/core/utils/utc-date'
+import { addMonthsUtc, startOfDayUtc } from '@/core/utils/utc-date'
 
 import type {
   CreateMaintenancePayload,
@@ -171,10 +171,6 @@ export class Maintenance {
     }
 
     const date = startOfDayUtc(props.date)
-
-    if (date > addDaysUtc(startOfDayUtc(new Date()), 1)) {
-      throw new PayloadError('date must not be in the future')
-    }
 
     const title = props.title?.trim()
 

@@ -70,8 +70,7 @@ describe('MaintenanceSchedule entity', () => {
         { triggerRule: 'ODOMETER_ONLY' as const, intervalKm: null }
       ],
       ['a zero interval', { intervalMonths: 0 }],
-      ['a negative alert window', { alertDaysBefore: -1 }],
-      ['a future last execution', { lastExecutedAt: new Date('2099-01-01') }]
+      ['a negative alert window', { alertDaysBefore: -1 }]
     ])('should reject %s', (_, override) => {
       expect(() =>
         MaintenanceSchedule.create(userId, makeSchedulePayload(override), start)

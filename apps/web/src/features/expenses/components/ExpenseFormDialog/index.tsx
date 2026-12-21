@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@lib/ui/components/button'
+import { DatePicker } from '@lib/ui/components/DatePicker'
 import { FilterSelect } from '@lib/ui/components/FilterSelect'
 import { Input } from '@lib/ui/components/input'
 import { cn } from '@lib/ui/lib/utils'
@@ -262,13 +263,7 @@ function ExpenseForm({
         />
       </FormField>
       <FormField id="expense-date" label="Data">
-        <Input
-          id="expense-date"
-          type="date"
-          value={date}
-          max={todayDateInputValue()}
-          onChange={(e) => setDate(e.target.value)}
-        />
+        <DatePicker id="expense-date" value={date} onChange={setDate} />
       </FormField>
       <FormField id="expense-payment" label="Pagamento">
         <FilterSelect

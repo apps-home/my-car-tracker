@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { PayloadError } from '@/core/domain/errors/payload-error'
 import { omitUndefined } from '@/core/utils/omit-undefined'
-import { addDaysUtc, startOfDayUtc } from '@/core/utils/utc-date'
+import { startOfDayUtc } from '@/core/utils/utc-date'
 
 export const MAINTENANCE_TASK_PRIORITIES = [
   'NEXT_VISIT',
@@ -142,10 +142,6 @@ export class MaintenanceTask {
     }
 
     const day = startOfDayUtc(date)
-
-    if (day > addDaysUtc(startOfDayUtc(new Date()), 1)) {
-      throw new PayloadError('doneAt must not be in the future')
-    }
 
     return day
   }

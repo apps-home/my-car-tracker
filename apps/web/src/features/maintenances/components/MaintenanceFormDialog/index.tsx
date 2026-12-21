@@ -2,6 +2,7 @@
 
 import { Button } from '@lib/ui/components/button'
 import { Checkbox } from '@lib/ui/components/checkbox'
+import { DatePicker } from '@lib/ui/components/DatePicker'
 import { FilterSelect } from '@lib/ui/components/FilterSelect'
 import { Input } from '@lib/ui/components/input'
 import { Label } from '@lib/ui/components/label'
@@ -283,13 +284,7 @@ function MaintenanceForm({
           />
         </FormField>
         <FormField id="maintenance-date" label="Data">
-          <Input
-            id="maintenance-date"
-            type="date"
-            max={todayDateInputValue()}
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
+          <DatePicker id="maintenance-date" value={date} onChange={setDate} />
         </FormField>
         <FormField
           id="maintenance-odometer"

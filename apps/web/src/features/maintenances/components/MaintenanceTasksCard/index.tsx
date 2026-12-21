@@ -10,6 +10,7 @@ import {
   CardTitle
 } from '@lib/ui/components/card'
 import { Checkbox } from '@lib/ui/components/checkbox'
+import { DatePicker } from '@lib/ui/components/DatePicker'
 import {
   Dialog,
   DialogContent,
@@ -598,8 +599,7 @@ function MarkDoneButton({
   const [open, setOpen] = useState(false)
   const [doneAt, setDoneAt] = useState(todayDateInputValue())
 
-  const today = todayDateInputValue()
-  const isValid = !!doneAt && doneAt <= today
+  const isValid = !!doneAt
   const next = isValid ? nextDueFrom(doneAt, task.intervalDays) : null
 
   return (
@@ -621,12 +621,10 @@ function MarkDoneButton({
           <Label htmlFor={`done-${task.id}`} className="text-xs">
             Quando você fez?
           </Label>
-          <Input
+          <DatePicker
             id={`done-${task.id}`}
-            type="date"
-            max={today}
             value={doneAt}
-            onChange={(e) => setDoneAt(e.target.value)}
+            onChange={setDoneAt}
             className={FIELD_CLASS}
           />
           <p className="text-[11px] text-muted-foreground">

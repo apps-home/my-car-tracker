@@ -69,17 +69,14 @@ describe('MaintenanceTask entity', () => {
       expect(task.lastDoneAt?.getTime()).toBeGreaterThanOrEqual(before)
     })
 
-    it('rejects a done day in the future and keeps the previous state', () => {
+    it('accepts a done day in the future', () => {
       const task = makeRecurring()
-      const previousDue = task.nextDueDate
       const future = new Date()
       future.setUTCDate(future.getUTCDate() + 5)
 
-      expect(() => task.update({ markAsDone: true, doneAt: future })).toThrow(
-        PayloadError
-      )
-      expect(task.lastDoneAt).toBeNull()
-      expect(task.nextDueDate).toEqual(previousDue)
+      task.update({ markAsDone: true, doneAt: future })
+
+      expect(task.lastDoneAt).not.toBeNull()
     })
   })
 

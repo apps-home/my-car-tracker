@@ -3,7 +3,6 @@ import { makeExpense, makeExpensePayload } from '@test/factories/make-expense'
 import { describe, expect, it } from 'vitest'
 
 import { PayloadError } from '@/core/domain/errors/payload-error'
-import { addDaysUtc, startOfDayUtc } from '@/core/utils/utc-date'
 
 import { Expense } from './expense.entity'
 
@@ -36,8 +35,7 @@ describe('Expense entity', () => {
     it.each([
       ['an empty description', { description: '   ' }],
       ['a zero amount', { amount: 0 }],
-      ['a negative odometer', { odometerKm: -1 }],
-      ['a future date', { date: addDaysUtc(startOfDayUtc(new Date()), 3) }]
+      ['a negative odometer', { odometerKm: -1 }]
     ])('should reject %s', (_, override) => {
       expect(() =>
         Expense.create(userId, makeExpensePayload(override))

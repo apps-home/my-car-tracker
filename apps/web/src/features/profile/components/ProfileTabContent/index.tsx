@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle
 } from '@lib/ui/components/card'
+import { DatePicker } from '@lib/ui/components/DatePicker'
 import { Input } from '@lib/ui/components/input'
 import { Label } from '@lib/ui/components/label'
 import { env } from '@my-car-tracker/env/web'
@@ -116,7 +117,12 @@ export function ProfileTabContent({ user }: ProfileTabContentProps) {
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                   Data de Nascimento
                 </Label>
-                <Input id="birthdate" type="date" disabled />
+                <DatePicker
+                  id="birthdate"
+                  value=""
+                  onChange={() => {}}
+                  disabled
+                />
               </div>
             </div>
             <div className="pt-4">

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { PayloadError } from '@/core/domain/errors/payload-error'
 import { omitUndefined } from '@/core/utils/omit-undefined'
-import { addDaysUtc, startOfDayUtc } from '@/core/utils/utc-date'
+import { startOfDayUtc } from '@/core/utils/utc-date'
 
 import type { CreateSchedulePayload } from './dto/schedule.payload'
 import {
@@ -216,10 +216,6 @@ export class MaintenanceSchedule {
     }
 
     const lastExecutedAt = startOfDayUtc(props.lastExecutedAt)
-
-    if (lastExecutedAt > addDaysUtc(startOfDayUtc(new Date()), 1)) {
-      throw new PayloadError('lastExecutedAt must not be in the future')
-    }
 
     nonNegativeInteger(props.lastExecutedOdometerKm, 'lastExecutedOdometerKm')
 

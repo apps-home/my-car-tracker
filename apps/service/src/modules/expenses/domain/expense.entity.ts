@@ -4,7 +4,7 @@ import { PayloadError } from '@/core/domain/errors/payload-error'
 import type { PaymentMethod } from '@/core/domain/payment-method'
 import { omitUndefined } from '@/core/utils/omit-undefined'
 import { round } from '@/core/utils/round'
-import { addDaysUtc, startOfDayUtc } from '@/core/utils/utc-date'
+import { startOfDayUtc } from '@/core/utils/utc-date'
 
 import type { CreateExpensePayload } from './dto/expense.payload'
 import type { ExpenseCategory } from './expense-category'
@@ -75,10 +75,6 @@ export class Expense {
 
     // A data é o dia de calendário (00:00 UTC); um dia de folga cobre o fuso do celular
     const date = startOfDayUtc(props.date)
-
-    if (date > addDaysUtc(startOfDayUtc(new Date()), 1)) {
-      throw new PayloadError('date must not be in the future')
-    }
 
     if (props.category === null) {
       throw new PayloadError('category must not be empty')

@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@lib/ui/components/button'
+import { DatePicker } from '@lib/ui/components/DatePicker'
 import { FilterSelect } from '@lib/ui/components/FilterSelect'
 import { Input } from '@lib/ui/components/input'
 import { Loader2 } from 'lucide-react'
@@ -209,12 +210,10 @@ function ScheduleForm({
         label="Última execução"
         hint="Se não lembra, deixe hoje"
       >
-        <Input
+        <DatePicker
           id="schedule-last-date"
-          type="date"
-          max={todayDateInputValue()}
           value={lastExecutedAt}
-          onChange={(e) => setLastExecutedAt(e.target.value)}
+          onChange={setLastExecutedAt}
         />
       </FormField>
       <FormField id="schedule-last-km" label="Km na última execução">

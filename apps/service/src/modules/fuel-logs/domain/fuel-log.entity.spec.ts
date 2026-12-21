@@ -3,7 +3,6 @@ import { makeFuelLog, makeFuelLogPayload } from '@test/factories/make-fuel-log'
 import { describe, expect, it } from 'vitest'
 
 import { PayloadError } from '@/core/domain/errors/payload-error'
-import { addDaysUtc, startOfDayUtc } from '@/core/utils/utc-date'
 
 import { FuelLog } from './fuel-log.entity'
 
@@ -96,8 +95,7 @@ describe('FuelLog entity', () => {
       ['a negative price', { pricePerLiter: -1 }],
       ['a negative odometer', { odometerKm: -10 }],
       ['a fractional odometer', { odometerKm: 10.5 }],
-      ['an invalid date', { date: new Date('invalid') }],
-      ['a future date', { date: addDaysUtc(startOfDayUtc(new Date()), 3) }]
+      ['an invalid date', { date: new Date('invalid') }]
     ])('should reject %s', (_, override) => {
       expect(() =>
         FuelLog.create(userId, makeFuelLogPayload(override))

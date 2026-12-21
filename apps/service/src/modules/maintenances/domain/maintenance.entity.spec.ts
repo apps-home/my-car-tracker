@@ -78,8 +78,7 @@ describe('Maintenance entity', () => {
         'an item with zero quantity',
         { items: [makeMaintenanceItemPayload({ quantity: 0 })] }
       ],
-      ['a fractional odometer', { odometerKm: 10.5 }],
-      ['a future date', { date: new Date('2099-01-01') }]
+      ['a fractional odometer', { odometerKm: 10.5 }]
     ])('should reject %s', (_, override) => {
       expect(() =>
         Maintenance.create(userId, makeMaintenancePayload(override))

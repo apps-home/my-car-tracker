@@ -2,6 +2,7 @@
 
 import { Button } from '@lib/ui/components/button'
 import { Checkbox } from '@lib/ui/components/checkbox'
+import { DatePicker } from '@lib/ui/components/DatePicker'
 import { FilterSelect } from '@lib/ui/components/FilterSelect'
 import { Input } from '@lib/ui/components/input'
 import { Label } from '@lib/ui/components/label'
@@ -331,13 +332,7 @@ function FuelLogForm({
   return (
     <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-3">
       <FormField id="fuel-date" label="Data">
-        <Input
-          id="fuel-date"
-          type="date"
-          value={date}
-          max={todayDateInputValue()}
-          onChange={(e) => setDate(e.target.value)}
-        />
+        <DatePicker id="fuel-date" value={date} onChange={setDate} />
       </FormField>
       <FormField
         id="fuel-odometer"
