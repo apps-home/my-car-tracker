@@ -94,7 +94,7 @@ export function RecentEntries({
                 <entry.icon className="size-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-xs">{entry.title}</p>
-                  <p className="truncate text-[11px] text-muted-foreground">
+                  <p className="truncate text-muted-foreground text-xs">
                     {formatDate(entry.date)} · {entry.subtitle}
                   </p>
                 </div>

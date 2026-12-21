@@ -105,7 +105,7 @@ export function MaintenanceList({
                     )}
                   </span>
                   {item.warrantyUntil && (
-                    <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <span className="flex items-center gap-1 text-muted-foreground text-xs">
                       <ShieldCheck className="size-3" />
                       até {formatDate(item.warrantyUntil)}
                     </span>

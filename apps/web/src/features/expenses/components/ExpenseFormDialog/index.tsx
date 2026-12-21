@@ -202,7 +202,7 @@ function ExpenseForm({
     <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-3">
       {suggestions.length > 0 && (
         <div className="col-span-2 space-y-1.5">
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-muted-foreground text-xs">
             Mais frequentes (toque para preencher)
           </p>
           <div className="flex flex-wrap gap-1.5">

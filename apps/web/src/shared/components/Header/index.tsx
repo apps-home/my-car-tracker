@@ -173,6 +173,10 @@ export default function Header() {
                 )
               )}
             </nav>
+            <div className="mt-auto flex items-center justify-between border-t px-7 py-4 sm:hidden">
+              <span className="text-muted-foreground text-xs">Tema</span>
+              <ModeToggle />
+            </div>
           </SheetContent>
         </Sheet>
         <Link href="/" className="flex items-center space-x-2 md:mr-6">
@@ -200,7 +204,9 @@ export default function Header() {
         <div className="flex flex-1 items-center justify-end space-x-2">
           <nav className="flex items-center gap-2 sm:gap-4">
             <VehicleSelector />
-            <ModeToggle />
+            <div className="hidden sm:block">
+              <ModeToggle />
+            </div>
             <NotificationInbox />
             <ProfileMenu />
           </nav>

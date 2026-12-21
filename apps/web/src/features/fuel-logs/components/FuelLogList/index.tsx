@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from '@lib/ui/components/dropdown-menu'
+import { cn } from '@lib/ui/lib/utils'
 import { MoreVertical, Pencil, Trash2 } from 'lucide-react'
 
 import { FUEL_TYPE_LABELS } from '@/features/vehicles/utils/fuel-type-labels'
@@ -144,23 +145,17 @@ function FuelLogItem({
           {fuelLog.gasStationName && ` · ${fuelLog.gasStationName}`}
           {fuelLog.notes && ` · ${fuelLog.notes}`}
         </p>
-      </div>
-      <div className="flex flex-col items-end gap-0.5 text-right">
-        {fuelLog.consumptionKmPerLiter !== null ? (
-          <>
-            <span className="font-semibold text-primary text-sm tabular-nums">
-              {formatDecimal(fuelLog.consumptionKmPerLiter)} km/L
-            </span>
-            <span className="text-[11px] text-muted-foreground">
-              {formatKm(fuelLog.distanceDrivenKm ?? 0)}
-              {fuelLog.costPerKm !== null &&
-                ` · ${formatCurrency(fuelLog.costPerKm)}/km`}
-            </span>
-          </>
-        ) : (
-          <span className="text-[11px] text-muted-foreground">—</span>
+        {fuelLog.consumptionKmPerLiter !== null && (
+          <Consumption
+            fuelLog={fuelLog}
+            className="flex items-baseline gap-2 sm:hidden"
+          />
         )}
       </div>
+      <Consumption
+        fuelLog={fuelLog}
+        className="hidden flex-col items-end gap-0.5 text-right sm:flex"
+      />
       <DropdownMenu>
         <DropdownMenuTrigger
           render={<Button variant="ghost" size="icon-sm" aria-label="Ações" />}
@@ -183,5 +178,32 @@ function FuelLogItem({
         </DropdownMenuContent>
       </DropdownMenu>
     </li>
+  )
+}
+
+function Consumption({
+  fuelLog,
+  className
+}: {
+  fuelLog: FuelLog
+  className?: string
+}) {
+  if (fuelLog.consumptionKmPerLiter === null) {
+    return (
+      <span className={cn('text-muted-foreground text-xs', className)}>—</span>
+    )
+  }
+
+  return (
+    <div className={className}>
+      <span className="font-semibold text-primary text-sm tabular-nums">
+        {formatDecimal(fuelLog.consumptionKmPerLiter)} km/L
+      </span>
+      <span className="text-muted-foreground text-xs">
+        {formatKm(fuelLog.distanceDrivenKm ?? 0)}
+        {fuelLog.costPerKm !== null &&
+          ` · ${formatCurrency(fuelLog.costPerKm)}/km`}
+      </span>
+    </div>
   )
 }

@@ -72,7 +72,7 @@ function ProgressRow({
           <Icon className="size-3.5 text-muted-foreground" />
           {label}
         </span>
-        <span className="text-[11px] text-muted-foreground">{detail}</span>
+        <span className="text-muted-foreground text-xs">{detail}</span>
       </div>
       <div
         className="h-2 overflow-hidden rounded-full bg-muted"
@@ -221,7 +221,7 @@ export function ScheduleCard({
         </CardAction>
       </CardHeader>
       <CardContent className="space-y-3">
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-muted-foreground text-xs">
           A cada {describeInterval(schedule)}
           {schedule.lastExecutedAt &&
             ` · última: ${formatDate(schedule.lastExecutedAt)}`}

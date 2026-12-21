@@ -120,7 +120,7 @@ function SeedForm({
               />
               <Label htmlFor={id} className="flex flex-col items-start gap-0.5">
                 <span className="font-medium text-xs">{template.title}</span>
-                <span className="font-normal text-[11px] text-muted-foreground">
+                <span className="font-normal text-muted-foreground text-xs">
                   {already
                     ? 'Já ativo neste veículo'
                     : `A cada ${describeInterval(template)}`}

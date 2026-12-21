@@ -24,7 +24,7 @@ export function VehicleSelector() {
     return (
       <Link
         href="/vehicles?new=1"
-        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-dashed px-2.5 font-medium text-muted-foreground text-xs hover:bg-muted"
+        className="inline-flex h-10 items-center gap-1.5 rounded-md border border-dashed px-2.5 font-medium text-muted-foreground text-xs hover:bg-muted md:h-8"
       >
         <Plus className="size-3.5" />
         Cadastrar carro
@@ -36,7 +36,7 @@ export function VehicleSelector() {
     <DropdownMenu>
       <DropdownMenuTrigger
         data-slot="vehicle-selector"
-        className="inline-flex h-8 max-w-32 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 font-medium text-xs outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring/50 data-popup-open:bg-muted sm:max-w-44"
+        className="inline-flex h-10 max-w-28 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 font-medium text-xs outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring/50 data-popup-open:bg-muted sm:max-w-44 md:h-8 min-[400px]:max-w-36"
       >
         <Car className="size-3.5 shrink-0 text-primary" />
         <span className="truncate">{vehicle.name}</span>
@@ -57,7 +57,7 @@ export function VehicleSelector() {
             />
             <div className="flex min-w-0 flex-col">
               <span className="truncate font-medium">{item.name}</span>
-              <span className="truncate text-[11px] text-muted-foreground">
+              <span className="truncate text-muted-foreground text-xs">
                 {item.currentOdometerKm.toLocaleString('pt-BR')} km
               </span>
             </div>

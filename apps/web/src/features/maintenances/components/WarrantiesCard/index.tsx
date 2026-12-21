@@ -49,7 +49,7 @@ export function WarrantiesCard({
                     {warranty.name}
                     {warranty.brand && ` · ${warranty.brand}`}
                   </p>
-                  <p className="truncate text-[11px] text-muted-foreground">
+                  <p className="truncate text-muted-foreground text-xs">
                     {warranty.maintenanceTitle} · {formatDate(warranty.date)}
                     {warranty.workshopName && ` · ${warranty.workshopName}`}
                   </p>
@@ -58,7 +58,7 @@ export function WarrantiesCard({
                   <p className="font-medium">
                     até {formatDate(warranty.warrantyUntil)}
                   </p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-muted-foreground text-xs">
                     {daysLeft <= 30
                       ? `faltam ${Math.max(daysLeft, 0)} dias`
                       : `${warranty.warrantyMonths} meses`}

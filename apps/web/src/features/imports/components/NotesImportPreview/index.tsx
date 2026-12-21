@@ -48,7 +48,7 @@ const TYPE_OPTIONS = MAINTENANCE_TYPES.map((value) => ({
 
 function Warning({ children }: { children: React.ReactNode }) {
   return (
-    <p className="flex items-center gap-1 text-[11px] text-destructive">
+    <p className="flex items-center gap-1 text-destructive text-xs">
       <CircleAlert className="size-3" />
       {children}
     </p>
@@ -161,7 +161,7 @@ function MonthCard({
 
         {month.helps.length > 0 && (
           <div className="flex flex-col gap-1.5 pt-1">
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-muted-foreground text-xs">
               Ajuda no combustível (divide o valor entre os abastecimentos do
               mês)
             </p>
@@ -238,7 +238,7 @@ function MaintenanceRow({
           className="sm:w-full"
         />
       </div>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-muted-foreground text-xs">
         {source.items
           .map((item) =>
             item.quantity > 1 ? `${item.quantity}× ${item.name}` : item.name
@@ -279,7 +279,7 @@ export function NotesImportPreview({
       {drafts.months.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="px-1 font-medium text-sm">Abastecimentos</h2>
-          <p className="px-1 text-[11px] text-muted-foreground">
+          <p className="px-1 text-muted-foreground text-xs">
             Um abastecimento por dia citado, com o total dividido igualmente.
             Entram sem km e sem litros, então ficam fora do km/L.
           </p>
@@ -308,7 +308,7 @@ export function NotesImportPreview({
             <Wrench className="size-3.5 text-muted-foreground" />
             Manutenções
           </h2>
-          <p className="px-1 text-[11px] text-muted-foreground">
+          <p className="px-1 text-muted-foreground text-xs">
             Entram com valor zero e sem vínculo com os planos preventivos. Edite
             depois para incluir os valores.
           </p>

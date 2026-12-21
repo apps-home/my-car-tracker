@@ -335,7 +335,7 @@ function MaintenanceForm({
               )
             })}
           </div>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-muted-foreground text-xs">
             O ciclo do plano marcado recomeça a partir desta data e deste km.
           </p>
         </div>

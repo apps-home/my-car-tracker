@@ -134,7 +134,7 @@ export default function ImportClient() {
               rows={10}
               className="w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 py-2 font-mono text-xs outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
             />
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-muted-foreground text-xs">
               Meses (<code>NOVEMBRO:</code>) com o combustível e os dias, ajudas
               (<code>100 pai</code>) e manutenções (
               <code>14/07/2026 — 114.000KM</code> e os itens abaixo). Pode colar

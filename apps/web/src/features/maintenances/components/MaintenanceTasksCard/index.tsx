@@ -474,7 +474,7 @@ function TaskSection({
 }) {
   return (
     <section>
-      <h3 className="mb-2 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider">
+      <h3 className="mb-2 font-semibold text-muted-foreground text-xs uppercase tracking-wider">
         {title} ({count})
       </h3>
       {children}
@@ -559,7 +559,7 @@ function TaskList({
                 {task.title}
               </span>
               {task.notes && (
-                <span className="block truncate text-[11px] text-muted-foreground">
+                <span className="block truncate text-muted-foreground text-xs">
                   {task.notes}
                 </span>
               )}
@@ -627,7 +627,7 @@ function MarkDoneButton({
             onChange={setDoneAt}
             className={FIELD_CLASS}
           />
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-muted-foreground text-xs">
             {isValid
               ? next
                 ? `Próxima em ${formatDueDate(next)}`
@@ -675,13 +675,13 @@ function RecurringTaskList({
           >
             <div className="min-w-0 flex-1 basis-40">
               <span className="block truncate font-medium">{task.title}</span>
-              <span className="block truncate text-[11px] text-muted-foreground">
+              <span className="block truncate text-muted-foreground text-xs">
                 {formatInterval(task.intervalDays)}
                 {task.lastDoneAt &&
                   ` · feito em ${formatDueDate(task.lastDoneAt)}`}
               </span>
               {task.notes && (
-                <span className="block truncate text-[11px] text-muted-foreground">
+                <span className="block truncate text-muted-foreground text-xs">
                   {task.notes}
                 </span>
               )}

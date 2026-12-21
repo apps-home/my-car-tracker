@@ -58,7 +58,7 @@ export function MaintenanceAlertsCard({
               <li key={schedule.id} className="flex items-center gap-3 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{schedule.title}</p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-muted-foreground text-xs">
                     {describeDue(schedule)}
                   </p>
                 </div>

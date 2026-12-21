@@ -330,7 +330,10 @@ function FuelLogForm({
     totalPreview != null ? Math.max(0, totalPreview - reimbursedPreview) : null
 
   return (
-    <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-3">
+    <form
+      onSubmit={handleSubmit}
+      className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2"
+    >
       <FormField id="fuel-date" label="Data">
         <DatePicker id="fuel-date" value={date} onChange={setDate} />
       </FormField>
@@ -352,7 +355,11 @@ function FuelLogForm({
           autoFocus={!fuelLog}
         />
       </FormField>
-      <FormField id="fuel-type" label="Combustível" className="col-span-2">
+      <FormField
+        id="fuel-type"
+        label="Combustível"
+        className="min-[400px]:col-span-2"
+      >
         <FilterSelect
           value={fuelType}
           onChange={(value) => setFuelType(value as FuelType)}
@@ -405,7 +412,7 @@ function FuelLogForm({
             Completei o tanque
           </Label>
         </div>
-        <p className="text-[11px] text-muted-foreground leading-snug">
+        <p className="text-muted-foreground text-xs leading-snug">
           Necessário para calcular o km/L
         </p>
       </div>
@@ -450,11 +457,15 @@ function FuelLogForm({
           onChange={(e) => setSharedWith(e.target.value)}
         />
       </FormField>
-      <p className="col-span-2 text-[11px] text-muted-foreground">
+      <p className="text-muted-foreground text-xs min-[400px]:col-span-2">
         O consumo (km/L) é calculado entre dois tanques cheios. Abastecimentos
         parciais entram na conta do próximo tanque cheio.
       </p>
-      <Button type="submit" disabled={isPending} className="col-span-2">
+      <Button
+        type="submit"
+        disabled={isPending}
+        className="min-[400px]:col-span-2"
+      >
         {isPending && <Loader2 className="size-3.5 animate-spin" />}
         {fuelLog ? 'Salvar alterações' : 'Registrar abastecimento'}
       </Button>

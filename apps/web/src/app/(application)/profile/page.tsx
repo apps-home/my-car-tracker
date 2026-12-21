@@ -14,7 +14,7 @@ async function ProfileContent() {
   }
 
   return (
-    <main>
+    <main className="pb-24">
       <ProfileClient user={user} />
     </main>
   )

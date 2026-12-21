@@ -27,9 +27,7 @@ export function StatCard({
         <span className="font-semibold text-base tabular-nums sm:text-lg">
           {value}
         </span>
-        {hint && (
-          <span className="text-[11px] text-muted-foreground">{hint}</span>
-        )}
+        {hint && <span className="text-muted-foreground text-xs">{hint}</span>}
       </CardContent>
     </Card>
   )

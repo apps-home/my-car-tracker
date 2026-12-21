@@ -17,6 +17,7 @@ import {
   YAxis
 } from 'recharts'
 
+import { useMediaQuery } from '@/shared/hooks/use-media-query'
 import { formatCurrency } from '@/shared/utils/format-currency'
 
 import { COST_SERIES, type MonthlyCost } from '../../utils/monthly-costs'
@@ -73,6 +74,7 @@ function ChartTooltip({
 
 /** Custo mensal empilhado por tipo de gasto */
 export function MonthlyCostChart({ data, year }: MonthlyCostChartProps) {
+  const isMobile = useMediaQuery('(max-width: 639px)')
   const yearTotal = data.reduce((sum, month) => sum + month.total, 0)
   const usedSeries = COST_SERIES.filter((series) =>
     data.some((month) => month[series.key] > 0)
@@ -119,10 +121,10 @@ export function MonthlyCostChart({ data, year }: MonthlyCostChartProps) {
                 tickLine={false}
                 axisLine={false}
                 tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
-                interval={0}
+                interval={isMobile ? 1 : 0}
               />
               <YAxis
-                width={68}
+                width={isMobile ? 52 : 68}
                 tickLine={false}
                 axisLine={false}
                 tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
