@@ -54,10 +54,37 @@ function toDatedTask(task: MaintenanceTask): DatedTask | null {
   }
 }
 
-/** Lembrete das tarefas da oficina que têm data e ainda não foram concluídas */
+const GROUPS: {
+  priority: MaintenanceTask['priority']
+  title: string
+  hint: string
+}[] = [
+  {
+    priority: 'RECURRING',
+    title: 'Periódicas',
+    hint: 'repetem a cada intervalo'
+  },
+  {
+    priority: 'NEXT_VISIT',
+    title: 'Próxima manutenção',
+    hint: 'para a próxima ida à oficina'
+  },
+  { priority: 'FUTURE', title: 'Futuras', hint: 'longo prazo' }
+]
+
+function formatInterval(days: number | null) {
+  if (!days) return null
+  if (days % 30 === 0) {
+    const months = days / 30
+    return months === 1 ? 'todo mês' : `a cada ${months} meses`
+  }
+  return days === 1 ? 'todo dia' : `a cada ${days} dias`
+}
+
+/** Lembrete das tarefas da oficina que têm data e ainda não foram concluídas, por tipo */
 export function UpcomingTasksCard({
   tasks,
-  limit = 8
+  limit = 5
 }: UpcomingTasksCardProps) {
   const now = Date.now()
 
@@ -65,6 +92,11 @@ export function UpcomingTasksCard({
     .map(toDatedTask)
     .filter((item): item is DatedTask => item !== null)
     .sort((a, b) => a.date.getTime() - b.date.getTime())
+
+  const groups = GROUPS.map((group) => ({
+    ...group,
+    items: dated.filter((item) => item.task.priority === group.priority)
+  })).filter((group) => group.items.length > 0)
 
   return (
     <Card data-slot="upcoming-tasks-card">
@@ -76,7 +108,7 @@ export function UpcomingTasksCard({
         <CardDescription>
           {dated.length === 0
             ? 'Nenhuma tarefa com data'
-            : `${dated.length} com data, da mais próxima para a mais distante`}
+            : `${dated.length} com data, separadas por tipo`}
         </CardDescription>
         <CardAction>
           <Link
@@ -87,32 +119,49 @@ export function UpcomingTasksCard({
           </Link>
         </CardAction>
       </CardHeader>
-      {dated.length > 0 && (
-        <CardContent>
-          <ul className="divide-y text-xs">
-            {dated.slice(0, limit).map(({ task, date, label }) => (
-              <li key={task.id} className="flex items-center gap-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <p className="break-words font-medium">{task.title}</p>
-                  {task.notes && (
-                    <p className="break-words text-muted-foreground text-xs">
-                      {task.notes}
-                    </p>
-                  )}
-                </div>
-                <Badge
-                  variant={date.getTime() < now ? 'destructive' : 'outline'}
-                >
-                  {label}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-          {dated.length > limit && (
-            <p className="mt-2 text-muted-foreground text-xs">
-              + {dated.length - limit} nas tarefas da oficina
-            </p>
-          )}
+      {groups.length > 0 && (
+        <CardContent className="flex flex-col gap-5">
+          {groups.map((group) => (
+            <section key={group.priority}>
+              <h3 className="mb-1 flex items-baseline justify-between gap-2 border-b pb-1.5">
+                <span className="font-semibold text-xs uppercase tracking-wider">
+                  {group.title} · {group.items.length}
+                </span>
+                <span className="text-muted-foreground text-xs">
+                  {group.hint}
+                </span>
+              </h3>
+              <ul className="divide-y text-xs">
+                {group.items.slice(0, limit).map(({ task, date, label }) => (
+                  <li key={task.id} className="flex items-center gap-3 py-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words font-medium">{task.title}</p>
+                      {(task.priority === 'RECURRING'
+                        ? formatInterval(task.intervalDays)
+                        : task.notes) && (
+                        <p className="break-words text-muted-foreground text-xs">
+                          {task.priority === 'RECURRING'
+                            ? formatInterval(task.intervalDays)
+                            : task.notes}
+                        </p>
+                      )}
+                    </div>
+                    <Badge
+                      variant={date.getTime() < now ? 'destructive' : 'outline'}
+                      className="shrink-0"
+                    >
+                      {label}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+              {group.items.length > limit && (
+                <p className="mt-1 text-muted-foreground text-xs">
+                  + {group.items.length - limit} em {group.title.toLowerCase()}
+                </p>
+              )}
+            </section>
+          ))}
         </CardContent>
       )}
     </Card>
