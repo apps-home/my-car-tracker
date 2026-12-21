@@ -36,33 +36,12 @@ type StatusFilter = typeof ALL | ScheduleAlertStatus
 const FILTERS: {
   value: StatusFilter
   label: string
-  tone: string
-  activeTone: string
+  dot: string | null
 }[] = [
-  {
-    value: ALL,
-    label: 'Todos',
-    tone: 'border-border text-foreground',
-    activeTone: 'border-foreground bg-foreground text-background'
-  },
-  {
-    value: 'OVERDUE',
-    label: 'Vencidos',
-    tone: 'border-destructive/40 bg-destructive/10 text-destructive',
-    activeTone: 'border-destructive bg-destructive text-white'
-  },
-  {
-    value: 'DUE_SOON',
-    label: 'Perto de vencer',
-    tone: 'border-chart-4/40 bg-chart-4/10 text-chart-4',
-    activeTone: 'border-chart-4 bg-chart-4 text-background'
-  },
-  {
-    value: 'ON_TRACK',
-    label: 'Em dia',
-    tone: 'border-primary/40 bg-primary/10 text-primary',
-    activeTone: 'border-primary bg-primary text-primary-foreground'
-  }
+  { value: ALL, label: 'Todos', dot: null },
+  { value: 'OVERDUE', label: 'Vencidos', dot: 'bg-destructive' },
+  { value: 'DUE_SOON', label: 'Perto de vencer', dot: 'bg-chart-4' },
+  { value: 'ON_TRACK', label: 'Em dia', dot: 'bg-primary' }
 ]
 
 export default function SchedulesClient() {
@@ -193,20 +172,42 @@ export default function SchedulesClient() {
         className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
         aria-label="Filtrar por status"
       >
-        {FILTERS.map((filter) => (
-          <button
-            key={filter.value}
-            type="button"
-            aria-pressed={status === filter.value}
-            onClick={() => setStatus(filter.value)}
-            className={cn(
-              'h-11 shrink-0 whitespace-nowrap rounded-full border px-4 font-semibold text-sm transition-colors md:h-9',
-              status === filter.value ? filter.activeTone : filter.tone
-            )}
-          >
-            {filter.label} · {counts[filter.value]}
-          </button>
-        ))}
+        {FILTERS.map((filter) => {
+          const active = status === filter.value
+
+          return (
+            <button
+              key={filter.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setStatus(filter.value)}
+              className={cn(
+                'flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border pr-2 pl-4 font-medium text-sm transition-colors md:h-9',
+                active
+                  ? 'border-foreground bg-foreground text-background'
+                  : 'border-border bg-card text-foreground hover:bg-muted'
+              )}
+            >
+              {filter.dot && (
+                <span
+                  aria-hidden="true"
+                  className={cn('size-2 rounded-full', filter.dot)}
+                />
+              )}
+              {filter.label}
+              <span
+                className={cn(
+                  'min-w-6 rounded-full px-1.5 py-0.5 text-center font-semibold text-xs tabular-nums',
+                  active
+                    ? 'bg-background/20 text-background'
+                    : 'bg-muted text-muted-foreground'
+                )}
+              >
+                {counts[filter.value]}
+              </span>
+            </button>
+          )
+        })}
       </nav>
 
       {isLoading ? (
