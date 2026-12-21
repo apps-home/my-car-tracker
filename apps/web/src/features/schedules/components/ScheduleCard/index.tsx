@@ -10,29 +10,14 @@ import {
   CardHeader,
   CardTitle
 } from '@lib/ui/components/card'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from '@lib/ui/components/dropdown-menu'
 import { cn } from '@lib/ui/lib/utils'
-import {
-  CalendarClock,
-  Gauge,
-  MoreVertical,
-  Pause,
-  Pencil,
-  Play,
-  Trash2,
-  Wrench
-} from 'lucide-react'
+import { CalendarClock, Gauge, Wrench } from 'lucide-react'
 
 import { formatDate } from '@/shared/utils/format-date'
 
 import type { Schedule, ScheduleAlertStatus } from '../../api/types'
 import { describeDue, describeInterval } from '../../utils/schedule-labels'
+import { ScheduleActionsMenu } from '../ScheduleActionsMenu'
 import { ScheduleStatusBadge } from '../ScheduleStatusBadge'
 
 const BAR_COLORS: Record<ScheduleAlertStatus, string> = {
@@ -41,11 +26,11 @@ const BAR_COLORS: Record<ScheduleAlertStatus, string> = {
   OVERDUE: 'bg-destructive'
 }
 
-// Contorno do card: chama atenção para o que está vencendo
-const CARD_RINGS: Record<ScheduleAlertStatus, string | false> = {
-  ON_TRACK: false,
-  DUE_SOON: 'ring-chart-4/60',
-  OVERDUE: 'ring-2 ring-destructive/60'
+// Contorno e fundo do card: chama atenção para o que está vencendo
+const CARD_TONES: Record<ScheduleAlertStatus, string> = {
+  ON_TRACK: '',
+  DUE_SOON: 'bg-chart-4/5 ring-chart-4/50',
+  OVERDUE: 'bg-destructive/5 ring-1 ring-destructive/50'
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -150,6 +135,23 @@ function kmProgress(schedule: Schedule) {
   }
 }
 
+/** Uma barra só: a do critério mais adiantado; o outro vira texto na linha de baixo */
+export function pickProgress(schedule: Schedule) {
+  const time = timeProgress(schedule)
+  const km = kmProgress(schedule)
+
+  if (time && km) {
+    return time.percent >= km.percent
+      ? { main: { ...time, icon: CalendarClock }, secondary: km }
+      : { main: { ...km, icon: Gauge }, secondary: time }
+  }
+
+  if (time) return { main: { ...time, icon: CalendarClock }, secondary: null }
+  if (km) return { main: { ...km, icon: Gauge }, secondary: null }
+
+  return { main: null, secondary: null }
+}
+
 interface ScheduleCardProps {
   schedule: Schedule
   onRegister: () => void
@@ -165,14 +167,13 @@ export function ScheduleCard({
   onToggleActive,
   onDelete
 }: ScheduleCardProps) {
-  const time = timeProgress(schedule)
-  const km = kmProgress(schedule)
+  const { main, secondary } = pickProgress(schedule)
 
   return (
     <Card
       data-slot="schedule-card"
       className={cn(
-        schedule.isActive ? CARD_RINGS[schedule.alertStatus] : 'opacity-60'
+        schedule.isActive ? CARD_TONES[schedule.alertStatus] : 'opacity-60'
       )}
     >
       <CardHeader>
@@ -186,55 +187,35 @@ export function ScheduleCard({
           </span>
         </CardDescription>
         <CardAction>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button variant="ghost" size="icon-sm" aria-label="Ações" />
-              }
-            >
-              <MoreVertical />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 p-1">
-              <DropdownMenuItem onClick={onEdit} className="gap-2 py-2">
-                <Pencil /> Editar
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onToggleActive} className="gap-2 py-2">
-                {schedule.isActive ? (
-                  <>
-                    <Pause /> Pausar
-                  </>
-                ) : (
-                  <>
-                    <Play /> Reativar
-                  </>
-                )}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={onDelete}
-                className="gap-2 py-2 text-destructive"
-              >
-                <Trash2 /> Excluir
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <ScheduleActionsMenu
+            schedule={schedule}
+            onEdit={onEdit}
+            onToggleActive={onToggleActive}
+            onDelete={onDelete}
+          />
         </CardAction>
       </CardHeader>
       <CardContent className="space-y-3">
-        <p className="text-muted-foreground text-xs">
+        {main && <ProgressRow {...main} />}
+        <p className="text-muted-foreground text-xs leading-relaxed">
           A cada {describeInterval(schedule)}
           {schedule.lastExecutedAt &&
             ` · última: ${formatDate(schedule.lastExecutedAt)}`}
           {schedule.lastExecutedOdometerKm !== null &&
             ` aos ${schedule.lastExecutedOdometerKm.toLocaleString('pt-BR')} km`}
+          {secondary &&
+            ` · ${secondary.label}, ${secondary.detail.toLowerCase()}`}
         </p>
-        {time && <ProgressRow icon={CalendarClock} {...time} />}
-        {km && <ProgressRow icon={Gauge} {...km} />}
+        {schedule.description && (
+          <p className="whitespace-pre-line break-words rounded-md bg-muted/40 px-2.5 py-2 text-muted-foreground text-xs">
+            {schedule.description}
+          </p>
+        )}
       </CardContent>
       <CardFooter className="mt-auto">
         <Button
           variant={schedule.alertStatus === 'ON_TRACK' ? 'outline' : 'default'}
-          size="sm"
+          size="lg"
           className="w-full"
           onClick={onRegister}
         >

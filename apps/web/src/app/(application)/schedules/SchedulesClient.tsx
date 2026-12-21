@@ -2,9 +2,9 @@
 
 import { Button } from '@lib/ui/components/button'
 import { ConfirmDeleteDialog } from '@lib/ui/components/ConfirmDeleteDialog'
-import { FilterSelect } from '@lib/ui/components/FilterSelect'
 import { Skeleton } from '@lib/ui/components/skeleton'
-import { CalendarCheck, ListChecks, Plus } from 'lucide-react'
+import { cn } from '@lib/ui/lib/utils'
+import { CalendarCheck, ChevronDown, ListChecks, Plus } from 'lucide-react'
 import { parseAsBoolean, parseAsString, useQueryState } from 'nuqs'
 import { useState } from 'react'
 
@@ -15,29 +15,54 @@ import type {
 } from '@/features/schedules/api/types'
 import { ScheduleCard } from '@/features/schedules/components/ScheduleCard'
 import { ScheduleFormDialog } from '@/features/schedules/components/ScheduleFormDialog'
+import { ScheduleRow } from '@/features/schedules/components/ScheduleRow'
 import { SeedSchedulesDialog } from '@/features/schedules/components/SeedSchedulesDialog'
 import {
   useDeleteSchedule,
   useSchedules,
   useUpdateSchedule
 } from '@/features/schedules/hooks/use-schedules'
-import {
-  ALERT_STATUS_LABELS,
-  sortByUrgency
-} from '@/features/schedules/utils/schedule-labels'
+import { sortByUrgency } from '@/features/schedules/utils/schedule-labels'
 import { useActiveVehicle } from '@/features/vehicles/hooks/use-active-vehicle'
 import { EmptyState } from '@/shared/components/EmptyState'
 import { NoVehicleState } from '@/shared/components/NoVehicleState'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { useMediaQuery } from '@/shared/hooks/use-media-query'
 
 const ALL = 'all'
 
-const STATUS_OPTIONS = [
-  { value: ALL, label: 'Todos os status' },
-  ...(['OVERDUE', 'DUE_SOON', 'ON_TRACK'] as const).map((value) => ({
-    value,
-    label: ALERT_STATUS_LABELS[value]
-  }))
+type StatusFilter = typeof ALL | ScheduleAlertStatus
+
+const FILTERS: {
+  value: StatusFilter
+  label: string
+  tone: string
+  activeTone: string
+}[] = [
+  {
+    value: ALL,
+    label: 'Todos',
+    tone: 'border-border text-foreground',
+    activeTone: 'border-foreground bg-foreground text-background'
+  },
+  {
+    value: 'OVERDUE',
+    label: 'Vencidos',
+    tone: 'border-destructive/40 bg-destructive/10 text-destructive',
+    activeTone: 'border-destructive bg-destructive text-white'
+  },
+  {
+    value: 'DUE_SOON',
+    label: 'Perto de vencer',
+    tone: 'border-chart-4/40 bg-chart-4/10 text-chart-4',
+    activeTone: 'border-chart-4 bg-chart-4 text-background'
+  },
+  {
+    value: 'ON_TRACK',
+    label: 'Em dia',
+    tone: 'border-primary/40 bg-primary/10 text-primary',
+    activeTone: 'border-primary bg-primary text-primary-foreground'
+  }
 ]
 
 export default function SchedulesClient() {
@@ -59,33 +84,71 @@ export default function SchedulesClient() {
   const { data: schedules = [], isLoading } = useSchedules(
     {
       vehicleId: vehicle?.id,
-      alertStatus: status === ALL ? undefined : (status as ScheduleAlertStatus),
       includeInactive: true
     },
     !!vehicle
   )
   const { mutateAsync: updateSchedule } = useUpdateSchedule()
 
+  const isMobile = useMediaQuery('(max-width: 767px)')
+  const [okOpen, setOkOpen] = useState<boolean | null>(null)
+  // No celular os planos em dia começam recolhidos; o que vence fica sempre à vista
+  const isOkOpen = okOpen ?? !isMobile
+
   const activeSchedules = sortByUrgency(
     schedules.filter((schedule) => schedule.isActive)
   )
   const pausedSchedules = schedules.filter((schedule) => !schedule.isActive)
+  const overdue = activeSchedules.filter(
+    (item) => item.alertStatus === 'OVERDUE'
+  )
+  const dueSoon = activeSchedules.filter(
+    (item) => item.alertStatus === 'DUE_SOON'
+  )
+  const onTrack = activeSchedules.filter(
+    (item) => item.alertStatus === 'ON_TRACK'
+  )
 
-  function renderCard(schedule: Schedule) {
+  const counts: Record<StatusFilter, number> = {
+    [ALL]: schedules.length,
+    OVERDUE: overdue.length,
+    DUE_SOON: dueSoon.length,
+    ON_TRACK: onTrack.length
+  }
+  const show = (value: ScheduleAlertStatus) =>
+    status === ALL || status === value
+
+  function actionsFor(schedule: Schedule) {
+    return {
+      schedule,
+      onRegister: () => setRegistering(schedule),
+      onEdit: () => setEditing(schedule),
+      onToggleActive: () =>
+        updateSchedule({
+          id: schedule.id,
+          dto: { isActive: !schedule.isActive }
+        }).catch(() => undefined),
+      onDelete: () => setDeleting(schedule)
+    }
+  }
+
+  function renderCards(items: Schedule[]) {
     return (
-      <ScheduleCard
-        key={schedule.id}
-        schedule={schedule}
-        onRegister={() => setRegistering(schedule)}
-        onEdit={() => setEditing(schedule)}
-        onToggleActive={() =>
-          updateSchedule({
-            id: schedule.id,
-            dto: { isActive: !schedule.isActive }
-          }).catch(() => undefined)
-        }
-        onDelete={() => setDeleting(schedule)}
-      />
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {items.map((schedule) => (
+          <ScheduleCard key={schedule.id} {...actionsFor(schedule)} />
+        ))}
+      </div>
+    )
+  }
+
+  function renderRows(items: Schedule[]) {
+    return (
+      <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+        {items.map((schedule) => (
+          <ScheduleRow key={schedule.id} {...actionsFor(schedule)} />
+        ))}
+      </ul>
     )
   }
   const { mutateAsync: deleteSchedule, isPending: isDeleting } =
@@ -126,11 +189,25 @@ export default function SchedulesClient() {
         }
       />
 
-      <FilterSelect
-        value={status}
-        onChange={setStatus}
-        options={STATUS_OPTIONS}
-      />
+      <nav
+        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
+        aria-label="Filtrar por status"
+      >
+        {FILTERS.map((filter) => (
+          <button
+            key={filter.value}
+            type="button"
+            aria-pressed={status === filter.value}
+            onClick={() => setStatus(filter.value)}
+            className={cn(
+              'h-11 shrink-0 whitespace-nowrap rounded-full border px-4 font-semibold text-sm transition-colors md:h-9',
+              status === filter.value ? filter.activeTone : filter.tone
+            )}
+          >
+            {filter.label} · {counts[filter.value]}
+          </button>
+        ))}
+      </nav>
 
       {isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -156,19 +233,50 @@ export default function SchedulesClient() {
         />
       ) : (
         <>
-          {activeSchedules.length > 0 && (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {activeSchedules.map(renderCard)}
-            </div>
-          )}
-          {pausedSchedules.length > 0 && (
-            <section className="flex flex-col gap-2">
-              <h2 className="px-1 font-medium text-muted-foreground text-xs">
-                Pausados ({pausedSchedules.length}) · não geram alertas
+          {show('OVERDUE') && overdue.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="font-semibold text-destructive text-xs uppercase tracking-wider">
+                Vencidos · {overdue.length}
               </h2>
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {pausedSchedules.map(renderCard)}
-              </div>
+              {renderCards(overdue)}
+            </section>
+          )}
+
+          {show('DUE_SOON') && dueSoon.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="font-semibold text-chart-4 text-xs uppercase tracking-wider">
+                Perto de vencer · {dueSoon.length}
+              </h2>
+              {renderCards(dueSoon)}
+            </section>
+          )}
+
+          {show('ON_TRACK') && onTrack.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <button
+                type="button"
+                onClick={() => setOkOpen(!isOkOpen)}
+                aria-expanded={isOkOpen}
+                className="flex min-h-11 items-center justify-between gap-2 text-left font-semibold text-primary text-xs uppercase tracking-wider md:min-h-0"
+              >
+                Em dia · {onTrack.length}
+                <ChevronDown
+                  className={cn(
+                    'size-4 transition-transform',
+                    isOkOpen && 'rotate-180'
+                  )}
+                />
+              </button>
+              {isOkOpen && renderRows(onTrack)}
+            </section>
+          )}
+
+          {status === ALL && pausedSchedules.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+                Pausados · {pausedSchedules.length} · não geram alertas
+              </h2>
+              {renderRows(pausedSchedules)}
             </section>
           )}
         </>

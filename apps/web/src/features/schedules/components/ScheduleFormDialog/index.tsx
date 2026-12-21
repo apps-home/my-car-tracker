@@ -4,6 +4,7 @@ import { Button } from '@lib/ui/components/button'
 import { DatePicker } from '@lib/ui/components/DatePicker'
 import { FilterSelect } from '@lib/ui/components/FilterSelect'
 import { Input } from '@lib/ui/components/input'
+import { Textarea } from '@lib/ui/components/textarea'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -249,8 +250,10 @@ function ScheduleForm({
         label="Especificação"
         className="col-span-2"
       >
-        <Input
+        <Textarea
           id="schedule-description"
+          rows={3}
+          maxLength={1000}
           placeholder="Opcional (ex.: 4L de 5W30 API SP)"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
