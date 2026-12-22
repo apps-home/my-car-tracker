@@ -24,6 +24,7 @@ export class PrismaScheduleMapper {
       alertKmBefore: raw.alertKmBefore,
       alertStatus: raw.alertStatus,
       lastNotifiedAt: raw.lastNotifiedAt,
+      snoozedUntil: raw.snoozedUntil,
       isActive: raw.isActive,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt

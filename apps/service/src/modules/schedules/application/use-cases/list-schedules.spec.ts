@@ -5,7 +5,7 @@ import { InMemoryScheduleRepository } from '@test/repositories/in-memory-schedul
 import { InMemoryVehicleRepository } from '@test/repositories/in-memory-vehicle.repository'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { todayInTimeZone } from '@/core/utils/utc-date'
+import { addDaysUtc, todayInTimeZone } from '@/core/utils/utc-date'
 
 import { ListSchedulesUseCase } from './list-schedules'
 
@@ -73,5 +73,24 @@ describe('ListSchedulesUseCase', () => {
     expect(
       (await sut.execute({ userId, includeInactive: true })).value
     ).toHaveLength(4)
+  })
+
+  it('should predict when the km will be reached', async () => {
+    const today = todayInTimeZone()
+    const vehicleId = vehicleRepository.items[0].id
+    vehicleRepository.odometerReadings.push(
+      { vehicleId, date: addDaysUtc(today, -50), odometerKm: 35_000 },
+      { vehicleId, date: today, odometerKm: 40_000 }
+    )
+
+    const { value } = await sut.execute({ userId })
+
+    expect(
+      value.map(({ title, predictedDueDate }) => [title, predictedDueDate])
+    ).toEqual([
+      ['Vencido', null],
+      ['Próximo', addDaysUtc(today, 2)],
+      ['Em dia', addDaysUtc(today, 90)]
+    ])
   })
 })

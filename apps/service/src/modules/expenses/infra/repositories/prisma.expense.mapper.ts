@@ -17,6 +17,8 @@ export class PrismaExpenseMapper {
       paymentMethod: raw.paymentMethod,
       receiptUrl: raw.receiptUrl,
       notes: raw.notes,
+      isPaid: raw.isPaid,
+      lastNotifiedAt: raw.lastNotifiedAt,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt
     })
@@ -36,6 +38,8 @@ export class PrismaExpenseMapper {
       paymentMethod: expense.paymentMethod,
       receiptUrl: expense.receiptUrl,
       notes: expense.notes,
+      isPaid: expense.isPaid,
+      lastNotifiedAt: expense.lastNotifiedAt,
       createdAt: expense.createdAt,
       updatedAt: expense.updatedAt
     }

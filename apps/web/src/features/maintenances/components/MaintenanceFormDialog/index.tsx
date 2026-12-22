@@ -30,7 +30,10 @@ import {
   type Maintenance,
   type MaintenanceType
 } from '../../api/types'
-import { useSaveMaintenance } from '../../hooks/use-maintenances'
+import {
+  useMaintenanceTasks,
+  useSaveMaintenance
+} from '../../hooks/use-maintenances'
 import { MAINTENANCE_TYPE_LABELS } from '../../utils/maintenance-labels'
 
 interface MaintenanceFormDialogProps {
@@ -45,6 +48,8 @@ interface MaintenanceFormDialogProps {
 interface ItemRow {
   key: string
   scheduleId: string | null
+  /** Pendência de "Para fazer na oficina" resolvida por este item */
+  taskId: string | null
   name: string
   brand: string
   partNumber: string
@@ -58,6 +63,9 @@ const TYPE_OPTIONS = MAINTENANCE_TYPES.map((value) => ({
   label: MAINTENANCE_TYPE_LABELS[value]
 }))
 
+/** Limite da API para o título e o nome de cada item */
+const MAX_NAME_LENGTH = 160
+
 const MAX_INVOICE_BYTES = 10 * 1024 * 1024
 
 function toCurrencyInput(value: number) {
@@ -68,6 +76,7 @@ function newRow(override: Partial<ItemRow> = {}): ItemRow {
   return {
     key: crypto.randomUUID(),
     scheduleId: null,
+    taskId: null,
     name: '',
     brand: '',
     partNumber: '',
@@ -122,6 +131,7 @@ function MaintenanceForm({
   onDone: () => void
 }) {
   const { data: schedules = [] } = useSchedules({ vehicleId: vehicle.id })
+  const { data: tasks = [] } = useMaintenanceTasks(vehicle.id)
   const { mutateAsync: save, isPending } = useSaveMaintenance()
 
   const [type, setType] = useState<MaintenanceType>(
@@ -165,6 +175,8 @@ function MaintenanceForm({
   })
 
   const linked = new Set(items.map((item) => item.scheduleId).filter(Boolean))
+  const linkedTasks = new Set(items.map((item) => item.taskId).filter(Boolean))
+  const pendingTasks = tasks.filter((task) => !task.isCompleted)
   const partsCost = items.reduce((sum, item) => sum + rowTotal(item), 0)
   const total = parseValue(laborCost) + partsCost
 
@@ -174,16 +186,28 @@ function MaintenanceForm({
     )
   }
 
-  function toggleSchedule(schedule: Schedule, checked: boolean) {
+  /** Marca ou desmarca um plano/pendência, que vira uma linha de item */
+  function toggleLink(
+    link: Pick<ItemRow, 'scheduleId'> | Pick<ItemRow, 'taskId'>,
+    name: string,
+    checked: boolean
+  ) {
+    const isLinked = (item: ItemRow) =>
+      'taskId' in link
+        ? item.taskId === link.taskId
+        : item.scheduleId === link.scheduleId
+
     setItems((prev) => {
       if (!checked) {
-        const rest = prev.filter((item) => item.scheduleId !== schedule.id)
+        const rest = prev.filter((item) => !isLinked(item))
         return rest.length ? rest : [newRow()]
       }
 
       // Reaproveita uma linha vazia em vez de deixar sobrando
-      const empty = prev.find((item) => !item.name.trim() && !item.scheduleId)
-      const row = { scheduleId: schedule.id, name: schedule.title }
+      const empty = prev.find(
+        (item) => !item.name.trim() && !item.scheduleId && !item.taskId
+      )
+      const row = { ...link, name: name.slice(0, MAX_NAME_LENGTH) }
 
       return empty
         ? prev.map((item) =>
@@ -193,7 +217,7 @@ function MaintenanceForm({
     })
 
     if (checked && !title.trim()) {
-      setTitle(schedule.title)
+      setTitle(name.slice(0, MAX_NAME_LENGTH))
     }
   }
 
@@ -261,7 +285,8 @@ function MaintenanceForm({
         quantity: parseDecimal(item.quantity) ?? 1,
         unitPrice: parseValue(item.unitPrice),
         warrantyMonths: Number(item.warrantyMonths) || null
-      }))
+      })),
+      completedTaskIds: filled.flatMap((item) => item.taskId ?? [])
     }
 
     try {
@@ -337,7 +362,11 @@ function MaintenanceForm({
                     id={id}
                     checked={linked.has(schedule.id)}
                     onCheckedChange={(checked) =>
-                      toggleSchedule(schedule, checked === true)
+                      toggleLink(
+                        { scheduleId: schedule.id },
+                        schedule.title,
+                        checked === true
+                      )
                     }
                   />
                   <Label htmlFor={id} className="font-normal text-xs">
@@ -349,6 +378,43 @@ function MaintenanceForm({
           </div>
           <p className="text-muted-foreground text-xs">
             O ciclo do plano marcado recomeça a partir desta data e deste km.
+          </p>
+        </div>
+      )}
+
+      {pendingTasks.length > 0 && (
+        <div className="space-y-2">
+          <p className="font-medium text-xs">Resolveu alguma pendência?</p>
+          <div className="flex max-h-48 flex-wrap gap-2 overflow-y-auto">
+            {pendingTasks.map((task) => {
+              const id = `task-${task.id}`
+
+              return (
+                <div
+                  key={task.id}
+                  className="flex items-center gap-2 rounded-full border px-3 py-1.5"
+                >
+                  <Checkbox
+                    id={id}
+                    checked={linkedTasks.has(task.id)}
+                    onCheckedChange={(checked) =>
+                      toggleLink(
+                        { taskId: task.id },
+                        task.title,
+                        checked === true
+                      )
+                    }
+                  />
+                  <Label htmlFor={id} className="font-normal text-xs">
+                    {task.title}
+                  </Label>
+                </div>
+              )
+            })}
+          </div>
+          <p className="text-muted-foreground text-xs">
+            Ao salvar, elas saem de "Para fazer na oficina". As periódicas
+            recomeçam a contar desta data.
           </p>
         </div>
       )}

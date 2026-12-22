@@ -70,6 +70,8 @@ export interface CreateMaintenanceDTO {
   totalAmount?: number
   notes?: string | null
   items?: MaintenanceItemDTO[]
+  /** Pendências resolvidas nesta ida; recebem baixa ao salvar */
+  completedTaskIds?: string[]
 }
 
 export type UpdateMaintenanceDTO = Partial<

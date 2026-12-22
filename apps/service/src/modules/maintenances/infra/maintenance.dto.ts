@@ -124,6 +124,13 @@ export class CreateMaintenanceDTO {
   @ValidateNested({ each: true })
   @Type(() => MaintenanceItemDTO)
   items?: MaintenanceItemDTO[]
+
+  /** Tarefas de oficina resolvidas nesta ida */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsUUID('4', { each: true })
+  completedTaskIds?: string[]
 }
 
 export class UpdateMaintenanceDTO extends PartialType(

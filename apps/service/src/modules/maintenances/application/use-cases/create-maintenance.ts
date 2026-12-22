@@ -13,10 +13,15 @@ import {
   MaintenanceMapper
 } from '../../domain/maintenance.mapper'
 import { MaintenanceRepository } from '../../domain/maintenance.repository'
+import { MaintenanceTaskNotFoundError } from '../errors/maintenance-task-not-found.error'
 import { ScheduleExecutionService } from '../services/schedule-execution.service'
+import { TaskCompletionService } from '../services/task-completion.service'
 import { validateMaintenanceOdometer } from '../validate-maintenance-odometer'
 
-type Response = Either<VehicleNotFoundError | PayloadError, MaintenanceHTTP>
+type Response = Either<
+  VehicleNotFoundError | MaintenanceTaskNotFoundError | PayloadError,
+  MaintenanceHTTP
+>
 
 @Injectable()
 export class CreateMaintenanceUseCase {
@@ -24,7 +29,8 @@ export class CreateMaintenanceUseCase {
     private maintenanceRepository: MaintenanceRepository,
     private vehicleRepository: VehicleRepository,
     private syncVehicleOdometer: SyncVehicleOdometerService,
-    private scheduleExecution: ScheduleExecutionService
+    private scheduleExecution: ScheduleExecutionService,
+    private taskCompletion: TaskCompletionService
   ) {}
 
   async execute(
@@ -64,6 +70,16 @@ export class CreateMaintenanceUseCase {
       return left(error)
     }
 
+    const tasks = await this.taskCompletion.find(
+      userId,
+      vehicle.id,
+      data.completedTaskIds
+    )
+
+    if (tasks instanceof MaintenanceTaskNotFoundError) {
+      return left(tasks)
+    }
+
     await this.maintenanceRepository.create(maintenance)
     await this.syncVehicleOdometer.execute(vehicle, maintenance.odometerKm)
     await this.scheduleExecution.sync({
@@ -71,6 +87,8 @@ export class CreateMaintenanceUseCase {
       vehicle,
       current: maintenance
     })
+
+    await this.taskCompletion.complete(tasks, maintenance.date)
 
     return right(MaintenanceMapper.toHTTP(maintenance))
   }

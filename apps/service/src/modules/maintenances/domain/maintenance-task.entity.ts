@@ -135,6 +135,33 @@ export class MaintenanceTask {
     this._props = MaintenanceTask.normalize(merged)
   }
 
+  /**
+   * Baixa pela manutenção feita em `date`. Periódicas renovam o ciclo, sem voltar
+   * no tempo quando a manutenção é anterior à última execução. Devolve se mudou.
+   */
+  completeOn(date: Date): boolean {
+    if (this._props.priority === 'RECURRING') {
+      const { lastDoneAt } = this._props
+
+      if (lastDoneAt && startOfDayUtc(lastDoneAt) >= startOfDayUtc(date)) {
+        return false
+      }
+
+      this.update({ markAsDone: true, doneAt: date })
+      return true
+    }
+
+    if (this._props.isCompleted) return false
+
+    this.update({ isCompleted: true })
+    this._props = {
+      ...this._props,
+      completedAt: MaintenanceTask.toDoneDay(date)
+    }
+
+    return true
+  }
+
   /** Dia de calendário (00:00 UTC); um dia de folga cobre o fuso do celular */
   private static toDoneDay(date: Date): Date {
     if (!(date instanceof Date) || Number.isNaN(date.getTime())) {

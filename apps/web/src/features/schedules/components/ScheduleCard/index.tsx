@@ -16,7 +16,12 @@ import { CalendarClock, Gauge, Wrench } from 'lucide-react'
 import { formatDate } from '@/shared/utils/format-date'
 
 import type { Schedule, ScheduleAlertStatus } from '../../api/types'
-import { describeDue, describeInterval } from '../../utils/schedule-labels'
+import {
+  activeSnooze,
+  describeDue,
+  describeForecast,
+  describeInterval
+} from '../../utils/schedule-labels'
 import { ScheduleActionsMenu } from '../ScheduleActionsMenu'
 import { ScheduleStatusBadge } from '../ScheduleStatusBadge'
 
@@ -168,6 +173,8 @@ export function ScheduleCard({
   onDelete
 }: ScheduleCardProps) {
   const { main, secondary } = pickProgress(schedule)
+  const forecast = schedule.isActive ? describeForecast(schedule) : null
+  const snoozedUntil = schedule.isActive ? activeSnooze(schedule) : null
 
   return (
     <Card
@@ -197,6 +204,12 @@ export function ScheduleCard({
       </CardHeader>
       <CardContent className="space-y-3">
         {main && <ProgressRow {...main} />}
+        {forecast && <p className="text-xs">{forecast}</p>}
+        {snoozedUntil && (
+          <p className="text-muted-foreground text-xs">
+            Lembrete adiado até {formatDate(snoozedUntil)}
+          </p>
+        )}
         <p className="text-muted-foreground text-xs leading-relaxed">
           A cada {describeInterval(schedule)}
           {schedule.lastExecutedAt &&

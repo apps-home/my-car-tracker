@@ -329,6 +329,8 @@ model VehicleExpense {
   paymentMethod   PaymentMethod?
   receiptUrl      String?         // Comprovante no Cloudflare R2
   notes           String?
+  isPaid          Boolean         @default(true) // false = a pagar; a data é o vencimento
+  lastNotifiedAt  DateTime?       // Último aviso de vencimento enviado
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -414,6 +416,7 @@ model MaintenanceSchedule {
   // Estado atual do alerta (evita disparos duplicados no Novu/n8n)
   alertStatus            ScheduleAlertStatus @default(ON_TRACK)
   lastNotifiedAt         DateTime?
+  snoozedUntil           DateTime?           // Sem avisos até este dia (lembrete adiado)
   isActive               Boolean             @default(true)
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @updatedAt
@@ -493,6 +496,14 @@ Cada `MaintenanceSchedule` opera como uma máquina de estados avaliada em dois m
   - Recalcula `nextDueDate` (+6 meses ou +1 ano) e `nextDueOdometerKm` (+10.000 km).
   - Reseta `alertStatus = ON_TRACK`.
 
+#### Previsão de Data por Km
+- O ritmo é a média de km por dia entre a primeira e a última leitura de km dos lançamentos dos últimos 180 dias (mínimo de 14 dias entre elas).
+- `predictedDueDate` é o dia em que o carro deve atingir o `nextDueOdometerKm`. Só aparece quando vem antes do vencimento por tempo. É informativa: não muda o status nem gera alerta.
+
+#### Lembrete Semanal e Adiamento
+- Enquanto o plano estiver vencido, o aviso se repete a cada 7 dias.
+- O usuário pode adiar o lembrete por 7 ou 30 dias (`snoozedUntil`). Registrar a execução ou o plano voltar a ficar em dia cancela o adiamento.
+
 #### Templates Padrão ao Cadastrar um Veículo
 Ao criar um novo carro, o usuário pode selecionar quais planos preventivos deseja ativar com 1 clique:
 | Item Preventivo | Regra Padrão Sugerida | Intervalo Tempo | Intervalo Km |
@@ -531,7 +542,7 @@ Ao criar um novo carro, o usuário pode selecionar quais planos preventivos dese
 - O `totalCost` continua sendo o valor cheio: gráficos, custo por km e TCO usam o valor bruto. O líquido aparece à parte (`netCost` no resumo de abastecimentos, `totalFuelReimbursed` e `netTotalCost` no analytics).
 
 ### 5.5 Tarefas de Oficina (`MaintenanceTask`)
-Lista de lembretes, separada dos planos preventivos: não considera km, não gera alerta no Novu/n8n e não é baixada ao registrar uma manutenção.
+Lista de lembretes, separada dos planos preventivos: não considera km e não gera alerta no Novu/n8n. Ao registrar ou editar uma manutenção, o usuário marca as pendências resolvidas: elas viram itens e recebem baixa na data do serviço (as periódicas renovam o ciclo).
 
 | Tipo (`priority`) | Uso | Conclusão |
 |---|---|---|
@@ -541,6 +552,11 @@ Lista de lembretes, separada dos planos preventivos: não considera km, não ger
 
 - `targetMonth` exige `targetYear`. Nas periódicas, os dois juntos definem o primeiro vencimento (dia 1º do mês); sem eles, o primeiro vencimento é a data de criação mais o intervalo.
 - Ao marcar como feita, o usuário informa o dia (hoje por padrão).
+
+### 5.6 Contas a Pagar
+- Uma despesa com `isPaid = false` é uma conta a pagar, e a `date` é o vencimento. Sem informar, uma data futura fica a pagar.
+- Um cron diário (08:00 `America/Sao_Paulo`) avisa a partir de 7 dias antes, no dia do vencimento e, depois dele, a cada 7 dias (workflow `expense-due` no Novu e webhook `expense-due` no n8n).
+- Contas a pagar entram nos totais e no TCO pela data de vencimento, pagas ou não.
 
 ---
 
@@ -565,7 +581,7 @@ src/modules/
 |---|---|---|
 | **Vehicles** | `POST /vehicles`, `GET /vehicles`, `GET/PATCH/DELETE /vehicles/:id` | `status` (`ACTIVE`\|`INACTIVE`) |
 | **Fuel Logs** | `POST /fuel-logs`, `GET /fuel-logs`, `GET /fuel-logs/summary`, `PATCH/DELETE /fuel-logs/:id` | `vehicleId`, `fuelType`, `from`, `to`, `year`, `month` |
-| **Expenses** | `POST /expenses`, `GET /expenses`, `PATCH/DELETE /expenses/:id` | `vehicleId`, `category` (`TOLL`, `IPVA`, etc.), `from`, `to`, `search` |
+| **Expenses** | `POST /expenses`, `GET /expenses`, `PATCH/DELETE /expenses/:id` | `vehicleId`, `category` (`TOLL`, `IPVA`, etc.), `from`, `to`, `search`, `isPaid` |
 | **Maintenances** | `POST /maintenances`, `GET /maintenances`, `GET/PATCH/DELETE /maintenances/:id`, `POST /maintenances/:id/upload-invoice` | `vehicleId`, `type` (`PREVENTIVE`\|`CORRECTIVE`), `year`, `search` |
 | **Maintenance Tasks** | `GET/POST /maintenances/tasks`, `PATCH/DELETE /maintenances/tasks/:id` | `vehicleId`, `includeCompleted` |
 | **Schedules** | `POST /schedules`, `POST /schedules/seed-defaults`, `GET /schedules`, `PATCH/DELETE /schedules/:id` | `vehicleId`, `alertStatus` (`OVERDUE`\|`DUE_SOON`\|`ON_TRACK`) |

@@ -38,7 +38,8 @@ export interface AlertRunSummary {
 
 /**
  * Reavalia planos e avisa (Novu in-app + webhook do n8n) quando o status piora:
- * ON_TRACK → DUE_SOON → OVERDUE. O `lastNotifiedAt` evita aviso repetido; se
+ * ON_TRACK → DUE_SOON → OVERDUE. O `lastNotifiedAt` evita aviso repetido, e o
+ * plano vencido é lembrado toda semana, salvo se adiado (`snoozedUntil`). Se
  * nenhum canal entregar, o aviso fica pendente e é tentado de novo na próxima
  * avaliação (cron diário ou km subindo).
  */
@@ -74,8 +75,8 @@ export class ScheduleAlertService {
       let wasNotified = false
 
       if (
-        schedule.hasPendingAlert &&
-        (await this.notify(schedule, vehicle, result))
+        schedule.hasPendingAlert(today) &&
+        (await this.notify(schedule, vehicle, result, today))
       ) {
         schedule.markNotified()
         wasNotified = true
@@ -95,7 +96,8 @@ export class ScheduleAlertService {
   private async notify(
     schedule: MaintenanceSchedule,
     vehicle: Vehicle,
-    result: EvaluationResult
+    result: EvaluationResult,
+    today: Date
   ): Promise<boolean> {
     const status = result.status as MaintenanceDuePayload['status']
     const nextDueDate = schedule.nextDueDate?.toISOString().slice(0, 10) ?? null
@@ -124,13 +126,17 @@ export class ScheduleAlertService {
             name: user?.name
           },
           payload,
-          // Mesmo vencimento e status: o Novu descarta o envio repetido
+          // Mesmo vencimento e status: o Novu descarta o envio repetido. O dia
+          // no fim distingue os lembretes de um plano já avisado
           transactionId: [
             'maintenance-due',
             schedule.id,
             status,
             nextDueDate ?? '',
-            schedule.nextDueOdometerKm ?? ''
+            schedule.nextDueOdometerKm ?? '',
+            ...(schedule.lastNotifiedAt
+              ? [today.toISOString().slice(0, 10)]
+              : [])
           ].join(':')
         }),
         this.webhook.trigger(WEBHOOKS.MAINTENANCE_DUE, {

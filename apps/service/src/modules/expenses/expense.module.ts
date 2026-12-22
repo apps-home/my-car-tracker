@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common'
 
+import { UserModule } from '../user/user.module'
 import { VehicleModule } from '../vehicles/vehicle.module'
+import { NotifyDueExpensesCron } from './adapters/notify-due-expenses.cron'
+import { ExpenseAlertService } from './application/services/expense-alert.service'
 import { CreateExpenseUseCase } from './application/use-cases/create-expense'
 import { DeleteExpenseUseCase } from './application/use-cases/delete-expense'
 import { FindExpenseByIdUseCase } from './application/use-cases/find-expense'
@@ -12,7 +15,7 @@ import { ExpenseController } from './infra/expense.controller'
 import { PrismaExpenseRepository } from './infra/repositories/prisma.expense.repository'
 
 @Module({
-  imports: [VehicleModule],
+  imports: [UserModule, VehicleModule],
   controllers: [ExpenseController],
   providers: [
     { provide: ExpenseRepository, useClass: PrismaExpenseRepository },
@@ -21,7 +24,9 @@ import { PrismaExpenseRepository } from './infra/repositories/prisma.expense.rep
     ListExpenseSuggestionsUseCase,
     FindExpenseByIdUseCase,
     UpdateExpenseUseCase,
-    DeleteExpenseUseCase
+    DeleteExpenseUseCase,
+    ExpenseAlertService,
+    NotifyDueExpensesCron
   ],
   exports: [ExpenseRepository]
 })

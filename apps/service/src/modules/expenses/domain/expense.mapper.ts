@@ -16,6 +16,8 @@ export class ExpenseMapper {
       paymentMethod: expense.paymentMethod,
       receiptUrl: expense.receiptUrl,
       notes: expense.notes,
+      isPaid: expense.isPaid,
+      lastNotifiedAt: expense.lastNotifiedAt,
       createdAt: expense.createdAt,
       updatedAt: expense.updatedAt
     }

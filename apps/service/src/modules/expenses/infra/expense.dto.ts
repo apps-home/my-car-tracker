@@ -1,6 +1,7 @@
 import { OmitType, PartialType } from '@nestjs/mapped-types'
-import { Type } from 'class-transformer'
+import { Transform, Type } from 'class-transformer'
 import {
+  IsBoolean,
   IsDate,
   IsIn,
   IsInt,
@@ -64,6 +65,11 @@ export class CreateExpenseDTO {
   @IsString()
   @MaxLength(1000)
   notes?: string | null
+
+  /** `false` = a pagar; sem valor, uma data futura fica a pagar */
+  @IsOptional()
+  @IsBoolean()
+  isPaid?: boolean
 }
 
 export class UpdateExpenseDTO extends PartialType(
@@ -83,6 +89,13 @@ export class ListExpensesQueryDTO extends PeriodQueryDTO {
   @IsString()
   @MaxLength(100)
   search?: string
+
+  @IsOptional()
+  @Transform(({ obj }) =>
+    obj.isPaid === undefined ? undefined : String(obj.isPaid) === 'true'
+  )
+  @IsBoolean()
+  isPaid?: boolean
 }
 
 export class ExpenseSuggestionsQueryDTO {

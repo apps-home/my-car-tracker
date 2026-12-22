@@ -35,6 +35,8 @@ describe('Schedules and Maintenances (E2E)', () => {
 
   const mockPrismaMyCarTracker = {
     vehicle: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+    fuelLog: { findMany: vi.fn().mockResolvedValue([]) },
+    vehicleExpense: { findMany: vi.fn().mockResolvedValue([]) },
     maintenanceSchedule: {
       findFirst: vi.fn(),
       findMany: vi.fn(),
@@ -160,6 +162,7 @@ describe('Schedules and Maintenances (E2E)', () => {
       makeRawSchedule(vehicle.id)
     ])
     mockPrismaMyCarTracker.vehicle.findMany.mockResolvedValue([vehicle])
+    mockPrismaMyCarTracker.maintenanceRecord.findMany.mockResolvedValue([])
 
     const response = await api.get('/schedules')
 

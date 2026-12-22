@@ -1,3 +1,5 @@
+import { formatDate, todayDateInputValue } from '@/shared/utils/format-date'
+
 import type {
   Schedule,
   ScheduleAlertStatus,
@@ -50,6 +52,37 @@ export function describeDue({
   ].filter(Boolean)
 
   return `Faltam ${parts.join(' ou ')}`
+}
+
+const FORECAST_DAY_PRECISION_MS = 45 * 24 * 60 * 60 * 1000
+
+/** "Deve vencer por volta de março de 2027 (35 km/dia)"; perto, mostra o dia */
+export function describeForecast({
+  predictedDueDate,
+  averageKmPerDay
+}: Pick<Schedule, 'predictedDueDate' | 'averageKmPerDay'>): string | null {
+  if (!predictedDueDate) return null
+
+  const date = new Date(predictedDueDate)
+  const when =
+    date.getTime() - Date.now() <= FORECAST_DAY_PRECISION_MS
+      ? formatDate(date)
+      : new Intl.DateTimeFormat('pt-BR', {
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC'
+        }).format(date)
+
+  return `Deve vencer por volta de ${when}${averageKmPerDay ? ` (${averageKmPerDay.toLocaleString('pt-BR')} km/dia)` : ''}`
+}
+
+/** Dia até quando os avisos estão adiados; `null` se não há adiamento valendo */
+export function activeSnooze(schedule: Schedule): string | null {
+  if (schedule.alertStatus === 'ON_TRACK' || !schedule.snoozedUntil) return null
+
+  return schedule.snoozedUntil.slice(0, 10) > todayDateInputValue()
+    ? schedule.snoozedUntil
+    : null
 }
 
 export function describeInterval({

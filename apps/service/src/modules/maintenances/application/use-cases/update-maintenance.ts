@@ -8,10 +8,15 @@ import { VehicleRepository } from '@/modules/vehicles/domain/vehicle.repository'
 import type { UpdateMaintenancePayload } from '../../domain/dto/maintenance.payload'
 import { MaintenanceRepository } from '../../domain/maintenance.repository'
 import { MaintenanceNotFoundError } from '../errors/maintenance-not-found.error'
+import { MaintenanceTaskNotFoundError } from '../errors/maintenance-task-not-found.error'
 import { ScheduleExecutionService } from '../services/schedule-execution.service'
+import { TaskCompletionService } from '../services/task-completion.service'
 import { validateMaintenanceOdometer } from '../validate-maintenance-odometer'
 
-type Response = Either<MaintenanceNotFoundError | PayloadError, void>
+type Response = Either<
+  MaintenanceNotFoundError | MaintenanceTaskNotFoundError | PayloadError,
+  void
+>
 
 @Injectable()
 export class UpdateMaintenanceUseCase {
@@ -19,13 +24,14 @@ export class UpdateMaintenanceUseCase {
     private maintenanceRepository: MaintenanceRepository,
     private vehicleRepository: VehicleRepository,
     private syncVehicleOdometer: SyncVehicleOdometerService,
-    private scheduleExecution: ScheduleExecutionService
+    private scheduleExecution: ScheduleExecutionService,
+    private taskCompletion: TaskCompletionService
   ) {}
 
   async execute(
     userId: string,
     id: string,
-    data: UpdateMaintenancePayload
+    { completedTaskIds, ...data }: UpdateMaintenancePayload
   ): Promise<Response> {
     const maintenance = await this.maintenanceRepository.findById(id, userId)
 
@@ -69,6 +75,16 @@ export class UpdateMaintenanceUseCase {
       return left(error)
     }
 
+    const tasks = await this.taskCompletion.find(
+      userId,
+      vehicle.id,
+      completedTaskIds
+    )
+
+    if (tasks instanceof MaintenanceTaskNotFoundError) {
+      return left(tasks)
+    }
+
     await this.maintenanceRepository.save(maintenance)
     await this.syncVehicleOdometer.execute(vehicle, maintenance.odometerKm)
     await this.scheduleExecution.sync({
@@ -77,6 +93,8 @@ export class UpdateMaintenanceUseCase {
       current: maintenance,
       previous
     })
+
+    await this.taskCompletion.complete(tasks, maintenance.date)
 
     return right(void 0)
   }

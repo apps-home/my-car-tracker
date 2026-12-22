@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto'
 
 import { PayloadError } from '@/core/domain/errors/payload-error'
 import { omitUndefined } from '@/core/utils/omit-undefined'
-import { startOfDayUtc } from '@/core/utils/utc-date'
+import {
+  differenceInCalendarDaysUtc,
+  startOfDayUtc,
+  todayInTimeZone
+} from '@/core/utils/utc-date'
 
 import type { CreateSchedulePayload } from './dto/schedule.payload'
 import {
@@ -17,6 +21,9 @@ import {
   type ScheduleAlertStatus,
   type ScheduleTriggerRule
 } from './schedule-types'
+
+/** Um plano vencido volta a avisar depois destes dias */
+export const OVERDUE_REMINDER_DAYS = 7
 
 export interface ScheduleProps {
   id: string
@@ -35,6 +42,8 @@ export interface ScheduleProps {
   alertKmBefore: number
   alertStatus: ScheduleAlertStatus
   lastNotifiedAt: Date | null
+  /** Sem avisos até este dia (exclusive) */
+  snoozedUntil: Date | null
   isActive: boolean
   createdAt: Date
   updatedAt: Date
@@ -98,6 +107,7 @@ export class MaintenanceSchedule {
         alertKmBefore: data.alertKmBefore ?? 500,
         alertStatus: 'ON_TRACK',
         lastNotifiedAt: null,
+        snoozedUntil: null,
         isActive: true,
         createdAt: now,
         updatedAt: now
@@ -130,7 +140,8 @@ export class MaintenanceSchedule {
 
     this.update({
       lastExecutedAt: executedAt,
-      lastExecutedOdometerKm: odometerKm
+      lastExecutedOdometerKm: odometerKm,
+      snoozedUntil: null
     })
 
     return true
@@ -155,6 +166,8 @@ export class MaintenanceSchedule {
         ...this._props,
         alertStatus: evaluation.status,
         lastNotifiedAt: resetsNotice ? null : this._props.lastNotifiedAt,
+        snoozedUntil:
+          evaluation.status === 'ON_TRACK' ? null : this._props.snoozedUntil,
         updatedAt: new Date()
       }
     }
@@ -163,19 +176,38 @@ export class MaintenanceSchedule {
   }
 
   /**
-   * Próximo ou vencido e ainda sem aviso entregue neste ciclo. Um aviso anterior à
-   * última execução é de um ciclo já encerrado. Fica pendente até um canal entregar,
-   * então um envio que falhou é tentado de novo na próxima avaliação.
+   * Hora de avisar em `today` (fuso do usuário): próximo ou vencido sem aviso
+   * entregue neste ciclo (um aviso anterior à última execução é de um ciclo já
+   * encerrado), fim de um adiamento ou, se vencido, uma semana desde o último
+   * aviso. Fica pendente até um canal entregar, então um envio que falhou é
+   * tentado de novo na próxima avaliação.
    */
-  get hasPendingAlert(): boolean {
-    const { alertStatus, isActive, lastNotifiedAt, lastExecutedAt } =
-      this._props
+  hasPendingAlert(today: Date): boolean {
+    const {
+      alertStatus,
+      isActive,
+      lastNotifiedAt,
+      lastExecutedAt,
+      snoozedUntil
+    } = this._props
 
     if (!isActive || alertStatus === 'ON_TRACK') return false
+    if (snoozedUntil && today < snoozedUntil) return false
 
-    return (
+    if (
       lastNotifiedAt === null ||
       (lastExecutedAt !== null && lastNotifiedAt < lastExecutedAt)
+    ) {
+      return true
+    }
+
+    const notifiedOn = todayInTimeZone(undefined, lastNotifiedAt)
+
+    if (snoozedUntil && notifiedOn < snoozedUntil) return true
+
+    return (
+      alertStatus === 'OVERDUE' &&
+      differenceInCalendarDaysUtc(today, notifiedOn) >= OVERDUE_REMINDER_DAYS
     )
   }
 
@@ -223,6 +255,14 @@ export class MaintenanceSchedule {
       throw new PayloadError('isActive must be a boolean')
     }
 
+    if (
+      props.snoozedUntil !== null &&
+      (!(props.snoozedUntil instanceof Date) ||
+        Number.isNaN(props.snoozedUntil.getTime()))
+    ) {
+      throw new PayloadError('snoozedUntil must be a valid date')
+    }
+
     const rule = { triggerRule: props.triggerRule, intervalMonths, intervalKm }
 
     return {
@@ -232,6 +272,7 @@ export class MaintenanceSchedule {
       intervalMonths,
       intervalKm,
       lastExecutedAt,
+      snoozedUntil: props.snoozedUntil && startOfDayUtc(props.snoozedUntil),
       ...calculateNextDue(
         rule,
         lastExecutedAt,
@@ -302,6 +343,10 @@ export class MaintenanceSchedule {
 
   get lastNotifiedAt(): Date | null {
     return this._props.lastNotifiedAt
+  }
+
+  get snoozedUntil(): Date | null {
+    return this._props.snoozedUntil
   }
 
   get isActive(): boolean {

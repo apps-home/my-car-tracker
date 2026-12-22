@@ -27,6 +27,7 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
     vehicleId,
     category,
     search,
+    isPaid,
     ...period
   }: ListExpensesParams): Promise<Expense[]> {
     const range = toDateRange(period)
@@ -35,6 +36,7 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
     return this.items
       .filter((item) => item.userId === userId)
       .filter((item) => !vehicleId || item.vehicleId === vehicleId)
+      .filter((item) => isPaid === undefined || item.isPaid === isPaid)
       .filter((item) => !category || item.category === category)
       .filter((item) => isInDateRange(item.date, range))
       .filter(
@@ -48,6 +50,12 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
           b.date.getTime() - a.date.getTime() ||
           b.createdAt.getTime() - a.createdAt.getTime()
       )
+      .map(clone)
+  }
+
+  async findUnpaidDueUntilForSystem(date: Date): Promise<Expense[]> {
+    return this.items
+      .filter((item) => !item.isPaid && item.date <= date)
       .map(clone)
   }
 

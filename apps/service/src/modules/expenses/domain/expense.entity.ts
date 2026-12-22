@@ -4,16 +4,27 @@ import { PayloadError } from '@/core/domain/errors/payload-error'
 import type { PaymentMethod } from '@/core/domain/payment-method'
 import { omitUndefined } from '@/core/utils/omit-undefined'
 import { round } from '@/core/utils/round'
-import { startOfDayUtc } from '@/core/utils/utc-date'
+import {
+  differenceInCalendarDaysUtc,
+  startOfDayUtc,
+  todayInTimeZone
+} from '@/core/utils/utc-date'
 
 import type { CreateExpensePayload } from './dto/expense.payload'
 import type { ExpenseCategory } from './expense-category'
+
+/** Antecedência do aviso de uma conta a pagar */
+export const EXPENSE_ALERT_DAYS = 7
+
+/** Uma conta vencida volta a avisar depois destes dias */
+const OVERDUE_REMINDER_DAYS = 7
 
 export interface ExpenseProps {
   id: string
   vehicleId: string
   userId: string
   category: ExpenseCategory
+  /** Dia da despesa ou, enquanto não paga, do vencimento */
   date: Date
   amount: number
   description: string
@@ -22,12 +33,17 @@ export interface ExpenseProps {
   paymentMethod: PaymentMethod | null
   receiptUrl: string | null
   notes: string | null
+  isPaid: boolean
+  lastNotifiedAt: Date | null
   createdAt: Date
   updatedAt: Date
 }
 
 export type UpdateExpenseProps = Partial<
-  Omit<ExpenseProps, 'id' | 'vehicleId' | 'userId' | 'createdAt' | 'updatedAt'>
+  Omit<
+    ExpenseProps,
+    'id' | 'vehicleId' | 'userId' | 'lastNotifiedAt' | 'createdAt' | 'updatedAt'
+  >
 >
 
 export class Expense {
@@ -54,6 +70,9 @@ export class Expense {
         paymentMethod: data.paymentMethod ?? null,
         receiptUrl: null,
         notes: data.notes ?? null,
+        // Sem informar, uma data futura é uma conta a pagar
+        isPaid: data.isPaid ?? data.date <= todayInTimeZone(),
+        lastNotifiedAt: null,
         createdAt: now,
         updatedAt: now
       })
@@ -61,11 +80,42 @@ export class Expense {
   }
 
   update(data: UpdateExpenseProps): void {
-    this._props = Expense.normalize({
-      ...this._props,
+    const previous = this._props
+    const next = Expense.normalize({
+      ...previous,
       ...omitUndefined(data),
       updatedAt: new Date()
     })
+    // Outro vencimento ou conta reaberta: o aviso anterior não vale mais
+    const resetsNotice =
+      next.date.getTime() !== previous.date.getTime() ||
+      (previous.isPaid && !next.isPaid)
+
+    this._props = resetsNotice ? { ...next, lastNotifiedAt: null } : next
+  }
+
+  /**
+   * Hora de avisar em `today` (fuso do usuário): dias antes do vencimento, no
+   * próprio dia e, depois dele, uma vez por semana.
+   */
+  hasPendingAlert(today: Date): boolean {
+    const { isPaid, date, lastNotifiedAt } = this._props
+    const daysRemaining = differenceInCalendarDaysUtc(date, today)
+
+    if (isPaid || daysRemaining > EXPENSE_ALERT_DAYS) return false
+    if (!lastNotifiedAt) return true
+
+    const notifiedOn = todayInTimeZone(undefined, lastNotifiedAt)
+
+    if (notifiedOn < date) return daysRemaining <= 0
+
+    return (
+      differenceInCalendarDaysUtc(today, notifiedOn) >= OVERDUE_REMINDER_DAYS
+    )
+  }
+
+  markNotified(at: Date = new Date()): void {
+    this._props = { ...this._props, lastNotifiedAt: at, updatedAt: at }
   }
 
   private static normalize(props: ExpenseProps): ExpenseProps {
@@ -92,6 +142,10 @@ export class Expense {
 
     if (!description) {
       throw new PayloadError('description must not be empty')
+    }
+
+    if (typeof props.isPaid !== 'boolean') {
+      throw new PayloadError('isPaid must be a boolean')
     }
 
     if (
@@ -157,6 +211,14 @@ export class Expense {
 
   get notes(): string | null {
     return this._props.notes
+  }
+
+  get isPaid(): boolean {
+    return this._props.isPaid
+  }
+
+  get lastNotifiedAt(): Date | null {
+    return this._props.lastNotifiedAt
   }
 
   get createdAt(): Date {

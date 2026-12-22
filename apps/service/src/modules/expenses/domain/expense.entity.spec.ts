@@ -75,4 +75,50 @@ describe('Expense entity', () => {
       expect(expense.description).toBe(description)
     })
   })
+
+  describe('bills to pay', () => {
+    const day = (value: string) => new Date(`${value}T00:00:00Z`)
+
+    it('should default to unpaid only when the date is in the future', () => {
+      const create = (date: Date, isPaid?: boolean) =>
+        Expense.create('user', makeExpensePayload({ date, isPaid })).isPaid
+
+      expect(create(day('2020-01-01'))).toBe(true)
+      expect(create(day('2099-01-01'))).toBe(false)
+      expect(create(day('2099-01-01'), true)).toBe(true)
+      expect(create(day('2020-01-01'), false)).toBe(false)
+    })
+
+    it('should alert before, on the due date and weekly after it', () => {
+      const pending = (today: string, lastNotified: string | null) =>
+        makeExpense({
+          isPaid: false,
+          date: day('2027-01-20'),
+          lastNotifiedAt: lastNotified
+            ? new Date(`${lastNotified}T11:00:00Z`)
+            : null
+        }).hasPendingAlert(day(today))
+
+      expect(pending('2027-01-12', null)).toBe(false)
+      expect(pending('2027-01-13', null)).toBe(true)
+      expect(pending('2027-01-19', '2027-01-13')).toBe(false)
+      expect(pending('2027-01-20', '2027-01-13')).toBe(true)
+      expect(pending('2027-01-26', '2027-01-20')).toBe(false)
+      expect(pending('2027-01-27', '2027-01-20')).toBe(true)
+    })
+
+    it('should forget the last notice when the due date changes or it is reopened', () => {
+      const props = { lastNotifiedAt: new Date(), date: day('2027-01-20') }
+
+      const moved = makeExpense({ ...props, isPaid: false })
+      moved.update({ amount: 10 })
+      expect(moved.lastNotifiedAt).not.toBeNull()
+      moved.update({ date: day('2027-02-20') })
+      expect(moved.lastNotifiedAt).toBeNull()
+
+      const reopened = makeExpense({ ...props, isPaid: true })
+      reopened.update({ isPaid: false })
+      expect(reopened.lastNotifiedAt).toBeNull()
+    })
+  })
 })

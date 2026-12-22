@@ -29,6 +29,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     vehicleId,
     category,
     search,
+    isPaid,
     ...period
   }: ListExpensesParams): Promise<Expense[]> {
     const term = search?.trim()
@@ -38,6 +39,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
         userId,
         vehicleId,
         category,
+        isPaid,
         date: toDateRange(period),
         ...(term && {
           OR: [
@@ -47,6 +49,15 @@ export class PrismaExpenseRepository implements ExpenseRepository {
         })
       },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }]
+    })
+
+    return expenses.map(PrismaExpenseMapper.toDomain)
+  }
+
+  async findUnpaidDueUntilForSystem(date: Date): Promise<Expense[]> {
+    const expenses = await this.prisma.vehicleExpense.findMany({
+      where: { isPaid: false, date: { lte: date } },
+      orderBy: { date: 'asc' }
     })
 
     return expenses.map(PrismaExpenseMapper.toDomain)

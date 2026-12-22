@@ -8,6 +8,7 @@ import { makeSchedule } from '@test/factories/make-schedule'
 import { makeVehicle } from '@test/factories/make-vehicle'
 import { FakeNotifier } from '@test/notifications/fake-notifier'
 import { InMemoryMaintenanceRepository } from '@test/repositories/in-memory-maintenance.repository'
+import { InMemoryMaintenanceTaskRepository } from '@test/repositories/in-memory-maintenance-task.repository'
 import { InMemoryScheduleRepository } from '@test/repositories/in-memory-schedule.repository'
 import { InMemoryUserRepository } from '@test/repositories/in-memory-user.repository'
 import { InMemoryVehicleRepository } from '@test/repositories/in-memory-vehicle.repository'
@@ -27,8 +28,14 @@ import { VehicleNotFoundError } from '@/modules/vehicles/application/errors/vehi
 import { SyncVehicleOdometerService } from '@/modules/vehicles/application/services/sync-vehicle-odometer'
 import type { Vehicle } from '@/modules/vehicles/domain/vehicle.entity'
 
+import {
+  type CreateMaintenanceTaskPayload,
+  MaintenanceTask
+} from '../../domain/maintenance-task.entity'
 import { MaintenanceNotFoundError } from '../errors/maintenance-not-found.error'
+import { MaintenanceTaskNotFoundError } from '../errors/maintenance-task-not-found.error'
 import { ScheduleExecutionService } from '../services/schedule-execution.service'
+import { TaskCompletionService } from '../services/task-completion.service'
 import { CreateMaintenanceUseCase } from './create-maintenance'
 import { DeleteMaintenanceUseCase } from './delete-maintenance'
 import { UpdateMaintenanceUseCase } from './update-maintenance'
@@ -36,6 +43,7 @@ import { UpdateMaintenanceUseCase } from './update-maintenance'
 describe('Maintenance use cases (create, update, delete)', () => {
   let maintenanceRepository: InMemoryMaintenanceRepository
   let scheduleRepository: InMemoryScheduleRepository
+  let taskRepository: InMemoryMaintenanceTaskRepository
   let vehicleRepository: InMemoryVehicleRepository
   let storage: FakeStorage
   let create: CreateMaintenanceUseCase
@@ -47,6 +55,7 @@ describe('Maintenance use cases (create, update, delete)', () => {
   beforeEach(() => {
     maintenanceRepository = new InMemoryMaintenanceRepository()
     scheduleRepository = new InMemoryScheduleRepository()
+    taskRepository = new InMemoryMaintenanceTaskRepository()
     vehicleRepository = new InMemoryVehicleRepository()
     storage = new FakeStorage()
 
@@ -69,13 +78,15 @@ describe('Maintenance use cases (create, update, delete)', () => {
       maintenanceRepository,
       vehicleRepository,
       syncOdometer,
-      execution
+      execution,
+      new TaskCompletionService(taskRepository)
     )
     update = new UpdateMaintenanceUseCase(
       maintenanceRepository,
       vehicleRepository,
       syncOdometer,
-      execution
+      execution,
+      new TaskCompletionService(taskRepository)
     )
     remove = new DeleteMaintenanceUseCase(
       maintenanceRepository,
@@ -228,5 +239,90 @@ describe('Maintenance use cases (create, update, delete)', () => {
     await remove.execute(vehicle.userId, id)
 
     expect(storage.files.size).toBe(0)
+  })
+
+  describe('completedTaskIds', () => {
+    async function addTask(
+      data: Partial<CreateMaintenanceTaskPayload> = {},
+      userId = vehicle.userId
+    ) {
+      const task = MaintenanceTask.create(userId, {
+        vehicleId: vehicle.id,
+        title: faker.lorem.words(3),
+        ...data
+      })
+      await taskRepository.create(task)
+      return task
+    }
+
+    it('should complete the selected tasks on the maintenance date', async () => {
+      const done = await addTask()
+      const pending = await addTask({ priority: 'FUTURE' })
+
+      const result = await create.execute(vehicle.userId, {
+        ...payload('2026-03-10', 41_000),
+        completedTaskIds: [done.id]
+      })
+
+      expect(result.isRight()).toBe(true)
+      const [first, second] = taskRepository.items
+      expect(first.isCompleted).toBe(true)
+      expect(first.completedAt).toEqual(new Date('2026-03-10T00:00:00Z'))
+      expect(second.id).toBe(pending.id)
+      expect(second.isCompleted).toBe(false)
+    })
+
+    it('should renew recurring tasks without going back in time', async () => {
+      const task = await addTask({ priority: 'RECURRING', intervalDays: 60 })
+
+      await create.execute(vehicle.userId, {
+        ...payload('2026-03-10', 41_000),
+        completedTaskIds: [task.id]
+      })
+      await create.execute(vehicle.userId, {
+        ...payload('2026-01-05', 40_500),
+        completedTaskIds: [task.id]
+      })
+
+      const [saved] = taskRepository.items
+      expect(saved.isCompleted).toBe(false)
+      expect(saved.lastDoneAt).toEqual(new Date('2026-03-10T00:00:00Z'))
+      expect(saved.nextDueDate).toEqual(new Date('2026-05-09T00:00:00Z'))
+    })
+
+    it('should complete tasks when updating a maintenance', async () => {
+      const task = await addTask()
+      await create.execute(vehicle.userId, payload('2026-03-10', 41_000))
+
+      const result = await update.execute(
+        vehicle.userId,
+        maintenanceRepository.items[0].id,
+        { completedTaskIds: [task.id] }
+      )
+
+      expect(result.isRight()).toBe(true)
+      expect(taskRepository.items[0].isCompleted).toBe(true)
+    })
+
+    it('should save nothing when a task is from another user or vehicle', async () => {
+      const mine = await addTask()
+      const others = [
+        await addTask({}, faker.string.uuid()),
+        await addTask({ vehicleId: faker.string.uuid() })
+      ]
+
+      for (const other of others) {
+        const result = await create.execute(vehicle.userId, {
+          ...payload('2026-03-10', 41_000),
+          completedTaskIds: [mine.id, other.id]
+        })
+
+        expect(result.isLeft()).toBe(true)
+        expect(result.value).toBeInstanceOf(MaintenanceTaskNotFoundError)
+      }
+
+      expect(maintenanceRepository.items).toHaveLength(0)
+      expect(taskRepository.items.some((item) => item.isCompleted)).toBe(false)
+    })
   })
 })

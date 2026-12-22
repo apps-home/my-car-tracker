@@ -1,14 +1,17 @@
 import type { MaintenanceSchedule, ScheduleProps } from './schedule.entity'
 import type { ScheduleEvaluation } from './schedule-calculator'
+import type { ScheduleForecast } from './schedule-forecast'
 
 export type ScheduleHTTP = Omit<ScheduleProps, 'userId'> &
-  Pick<ScheduleEvaluation, 'daysRemaining' | 'kmRemaining'>
+  Pick<ScheduleEvaluation, 'daysRemaining' | 'kmRemaining'> &
+  ScheduleForecast
 
 export class ScheduleMapper {
-  /** Com a avaliação do momento (status, dias e km restantes) */
+  /** Com a avaliação do momento (status, dias e km restantes) e a previsão */
   static toHTTP(
     schedule: MaintenanceSchedule,
-    evaluation?: ScheduleEvaluation
+    evaluation?: ScheduleEvaluation,
+    forecast?: ScheduleForecast
   ): ScheduleHTTP {
     return {
       id: schedule.id,
@@ -26,11 +29,14 @@ export class ScheduleMapper {
       alertKmBefore: schedule.alertKmBefore,
       alertStatus: evaluation?.status ?? schedule.alertStatus,
       lastNotifiedAt: schedule.lastNotifiedAt,
+      snoozedUntil: schedule.snoozedUntil,
       isActive: schedule.isActive,
       createdAt: schedule.createdAt,
       updatedAt: schedule.updatedAt,
       daysRemaining: evaluation?.daysRemaining ?? null,
-      kmRemaining: evaluation?.kmRemaining ?? null
+      kmRemaining: evaluation?.kmRemaining ?? null,
+      predictedDueDate: forecast?.predictedDueDate ?? null,
+      averageKmPerDay: forecast?.averageKmPerDay ?? null
     }
   }
 
@@ -52,6 +58,7 @@ export class ScheduleMapper {
       alertKmBefore: schedule.alertKmBefore,
       alertStatus: schedule.alertStatus,
       lastNotifiedAt: schedule.lastNotifiedAt,
+      snoozedUntil: schedule.snoozedUntil,
       isActive: schedule.isActive,
       createdAt: schedule.createdAt,
       updatedAt: schedule.updatedAt

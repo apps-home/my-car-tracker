@@ -9,6 +9,8 @@ import { PayloadError } from '@/core/domain/errors/payload-error'
 
 import { MaintenanceSchedule } from './schedule.entity'
 
+const TODAY = new Date('2026-06-01T00:00:00Z')
+
 describe('MaintenanceSchedule entity', () => {
   const userId = faker.string.alphanumeric(32)
   const start = {
@@ -175,13 +177,13 @@ describe('MaintenanceSchedule entity', () => {
         lastNotifiedAt: new Date('2026-01-20T00:00:00Z')
       })
 
-      expect(schedule.hasPendingAlert).toBe(false)
+      expect(schedule.hasPendingAlert(TODAY)).toBe(false)
 
       schedule.evaluate(40_100, new Date('2026-02-01T00:00:00Z'))
 
       expect(schedule.alertStatus).toBe('OVERDUE')
       expect(schedule.lastNotifiedAt).toBeNull()
-      expect(schedule.hasPendingAlert).toBe(true)
+      expect(schedule.hasPendingAlert(TODAY)).toBe(true)
     })
   })
 
@@ -190,32 +192,80 @@ describe('MaintenanceSchedule entity', () => {
       const lastExecutedAt = new Date('2026-01-01T00:00:00Z')
 
       expect(
-        makeSchedule({ lastExecutedAt, alertStatus: 'OVERDUE' }).hasPendingAlert
+        makeSchedule({
+          lastExecutedAt,
+          alertStatus: 'OVERDUE'
+        }).hasPendingAlert(TODAY)
       ).toBe(true)
       expect(
         makeSchedule({
           lastExecutedAt,
           alertStatus: 'OVERDUE',
           lastNotifiedAt: new Date('2025-12-01T00:00:00Z')
-        }).hasPendingAlert
+        }).hasPendingAlert(TODAY)
       ).toBe(true)
       expect(
         makeSchedule({
           lastExecutedAt,
-          alertStatus: 'OVERDUE',
+          alertStatus: 'DUE_SOON',
           lastNotifiedAt: new Date('2026-02-01T00:00:00Z')
-        }).hasPendingAlert
+        }).hasPendingAlert(TODAY)
       ).toBe(false)
     })
 
     it('should not be pending when on track or paused', () => {
-      expect(makeSchedule({ alertStatus: 'ON_TRACK' }).hasPendingAlert).toBe(
-        false
-      )
       expect(
-        makeSchedule({ alertStatus: 'OVERDUE', isActive: false })
-          .hasPendingAlert
+        makeSchedule({ alertStatus: 'ON_TRACK' }).hasPendingAlert(TODAY)
       ).toBe(false)
+      expect(
+        makeSchedule({
+          alertStatus: 'OVERDUE',
+          isActive: false
+        }).hasPendingAlert(TODAY)
+      ).toBe(false)
+    })
+  })
+
+  describe('reminders', () => {
+    const overdue = {
+      lastExecutedAt: new Date('2025-01-01T00:00:00Z'),
+      alertStatus: 'OVERDUE' as const
+    }
+    const notifiedDaysAgo = (days: number) =>
+      new Date(TODAY.getTime() - days * 86_400_000 + 11 * 3_600_000)
+
+    it('should remind weekly only while overdue', () => {
+      const pending = (days: number, alertStatus: 'OVERDUE' | 'DUE_SOON') =>
+        makeSchedule({
+          ...overdue,
+          alertStatus,
+          lastNotifiedAt: notifiedDaysAgo(days)
+        }).hasPendingAlert(TODAY)
+
+      expect(pending(6, 'OVERDUE')).toBe(false)
+      expect(pending(7, 'OVERDUE')).toBe(true)
+      expect(pending(30, 'DUE_SOON')).toBe(false)
+    })
+
+    it('should stay quiet while snoozed and remind when it ends', () => {
+      const pending = (snoozedUntil: string) =>
+        makeSchedule({
+          ...overdue,
+          lastNotifiedAt: notifiedDaysAgo(3),
+          snoozedUntil: new Date(snoozedUntil)
+        }).hasPendingAlert(TODAY)
+
+      expect(pending('2026-06-02T00:00:00Z')).toBe(false)
+      expect(pending('2026-06-01T00:00:00Z')).toBe(true)
+    })
+
+    it('should drop the snooze when the plan is executed', () => {
+      const schedule = makeSchedule(overdue)
+      schedule.update({ snoozedUntil: new Date('2026-07-01T10:00:00Z') })
+      expect(schedule.snoozedUntil).toEqual(new Date('2026-07-01T00:00:00Z'))
+
+      schedule.registerExecution(TODAY, 50_000)
+      expect(schedule.snoozedUntil).toBeNull()
     })
   })
 })

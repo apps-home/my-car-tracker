@@ -19,7 +19,11 @@ export interface CreateSchedulePayload {
 }
 
 export type UpdateSchedulePayload = Partial<
-  Omit<CreateSchedulePayload, 'vehicleId'> & { isActive: boolean }
+  Omit<CreateSchedulePayload, 'vehicleId'> & {
+    isActive: boolean
+    /** Adia os avisos até este dia; `null` retoma */
+    snoozedUntil: Date | null
+  }
 >
 
 export interface ListSchedulesParams {

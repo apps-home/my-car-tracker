@@ -1,9 +1,11 @@
 'use client'
 
 import { Button } from '@lib/ui/components/button'
+import { Checkbox } from '@lib/ui/components/checkbox'
 import { DatePicker } from '@lib/ui/components/DatePicker'
 import { FilterSelect } from '@lib/ui/components/FilterSelect'
 import { Input } from '@lib/ui/components/input'
+import { Label } from '@lib/ui/components/label'
 import { cn } from '@lib/ui/lib/utils'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
@@ -175,6 +177,12 @@ function ExpenseForm({
       : (expense?.notes ?? '')
   )
 
+  // Até o usuário escolher, uma data futura é conta a pagar
+  const [paidChoice, setPaidChoice] = useState<boolean | null>(
+    expense?.isPaid ?? null
+  )
+  const isPaid = paidChoice ?? date <= todayDateInputValue()
+
   const { data: suggestions = [] } = useExpenseSuggestions(
     source ? null : { vehicleId: vehicle.id }
   )
@@ -231,7 +239,8 @@ function ExpenseForm({
       odometerKm: odometer,
       paymentMethod:
         paymentMethod === NO_PAYMENT ? null : (paymentMethod as PaymentMethod),
-      notes: notes.trim() || null
+      notes: notes.trim() || null,
+      isPaid
     }
 
     try {
@@ -311,7 +320,7 @@ function ExpenseForm({
           onChange={(e) => setDescription(e.target.value)}
         />
       </FormField>
-      <FormField id="expense-date" label="Data">
+      <FormField id="expense-date" label={isPaid ? 'Data' : 'Vencimento'}>
         <DatePicker id="expense-date" value={date} onChange={setDate} />
       </FormField>
       <FormField id="expense-payment" label="Pagamento">
@@ -352,6 +361,23 @@ function ExpenseForm({
           onChange={(e) => setNotes(e.target.value)}
         />
       </FormField>
+      <div className="col-span-2 space-y-1">
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="expense-paid"
+            checked={isPaid}
+            onCheckedChange={(checked) => setPaidChoice(checked === true)}
+          />
+          <Label htmlFor="expense-paid" className="font-normal text-xs">
+            Já está paga
+          </Label>
+        </div>
+        {!isPaid && (
+          <p className="text-muted-foreground text-xs">
+            Fica em "Contas a pagar" no início e avisa a partir de 7 dias antes.
+          </p>
+        )}
+      </div>
       <Button type="submit" disabled={isPending} className="col-span-2">
         {isPending && <Loader2 className="size-3.5 animate-spin" />}
         {expense ? 'Salvar alterações' : 'Registrar despesa'}

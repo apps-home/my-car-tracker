@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common'
 import { MaintenanceScheduleModule } from '../schedules/schedule.module'
 import { VehicleModule } from '../vehicles/vehicle.module'
 import { ScheduleExecutionService } from './application/services/schedule-execution.service'
+import { TaskCompletionService } from './application/services/task-completion.service'
 import { CreateMaintenanceUseCase } from './application/use-cases/create-maintenance'
 import { CreateMaintenanceTaskUseCase } from './application/use-cases/create-maintenance-task'
 import { DeleteMaintenanceUseCase } from './application/use-cases/delete-maintenance'
@@ -31,6 +32,7 @@ import { PrismaMaintenanceTaskRepository } from './infra/repositories/prisma.mai
       useClass: PrismaMaintenanceTaskRepository
     },
     ScheduleExecutionService,
+    TaskCompletionService,
     CreateMaintenanceUseCase,
     ListMaintenancesUseCase,
     ListActiveWarrantiesUseCase,

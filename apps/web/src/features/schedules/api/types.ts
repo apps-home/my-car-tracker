@@ -32,11 +32,16 @@ export interface Schedule {
   /** Avaliado no momento da consulta (km atual e hoje) */
   alertStatus: ScheduleAlertStatus
   lastNotifiedAt: string | null
+  /** Sem avisos até este dia */
+  snoozedUntil: string | null
   isActive: boolean
   createdAt: string
   updatedAt: string
   daysRemaining: number | null
   kmRemaining: number | null
+  /** Dia em que o km deve ser atingido, só quando vem antes do prazo por tempo */
+  predictedDueDate: string | null
+  averageKmPerDay: number | null
 }
 
 export interface ScheduleTemplate {
@@ -66,6 +71,8 @@ export type UpdateScheduleDTO = Partial<
   Omit<CreateScheduleDTO, 'vehicleId'>
 > & {
   isActive?: boolean
+  /** YYYY-MM-DD; `null` retoma os avisos */
+  snoozedUntil?: string | null
 }
 
 export interface ListSchedulesParams {

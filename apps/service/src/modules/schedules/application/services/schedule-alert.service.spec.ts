@@ -203,4 +203,19 @@ describe('ScheduleAlertService', () => {
 
     expect(summary.notified).toBe(1)
   })
+
+  it('should send the weekly reminder with a new transaction id', async () => {
+    const { vehicle, schedule } = setup(45_000)
+    schedule.evaluate(45_000, today)
+    schedule.markNotified(new Date('2026-05-25T11:00:00Z'))
+
+    const summary = await sut.evaluate(
+      await scheduleRepository.findAllActiveForSystem(),
+      [vehicle],
+      today
+    )
+
+    expect(summary.notified).toBe(1)
+    expect(notifier.sent[0].transactionId).toMatch(/:2026-06-01$/)
+  })
 })

@@ -108,8 +108,10 @@ features/<feature>/
 - **Quick entry:** `QuickActions` (floating `+` button in the `(application)` layout) opens `FuelLogFormDialog`, `ExpenseFormDialog` or `MaintenanceFormDialog`. Forms use `ResponsiveDialog` (bottom `Sheet` on mobile, `Dialog` on desktop). Pages open their create form with `?new=1` (nuqs), used by the manifest shortcuts.
 - **Notes import:** `/import` (botão "Importar do Notes" em abastecimentos e manutenções) lê o texto no service, mostra a prévia editável (`features/imports/utils/drafts.ts`) e grava o que ficou marcado. Abastecimentos importados vêm com `odometerKm`, `liters` e `pricePerLiter` nulos: a lista mostra "Importado · sem km" e o formulário aceita mantê-los vazios.
 - **Tank level:** the fuel form has one field for the gauge after filling (`features/fuel-logs/utils/tank-level.ts`); "Cheio" sends `isFullTank`, the others send `tankLevelPercent`. Show estimated consumption (`isConsumptionEstimated`) as such ("≈", "Estimado").
-- **Workshop tasks:** `MaintenanceTasksCard` (maintenances page) manages the "Para fazer na oficina" list; `UpcomingTasksCard` (dashboard) shows only pending tasks that have a date, grouped by type. They are separate from the preventive plans in `/schedules`.
+- **Workshop tasks:** `MaintenanceTasksCard` (maintenances page) manages the "Para fazer na oficina" list; `UpcomingTasksCard` (dashboard) shows only pending tasks that have a date, grouped by type. They are separate from the preventive plans in `/schedules`. `MaintenanceFormDialog` lists the pending ones: each checked task becomes an item row and is sent in `completedTaskIds`.
 - **Relaunch expense:** "Relançar" in the expense list opens `ExpenseFormDialog` with `relaunchOf`: a new entry with the same data, dated one year later, with years in the text bumped ("IPVA 2026" → "IPVA 2027").
+- **Bills:** an expense with `isPaid: false` is a bill due on `date`. The form follows the date until the user touches "Já está paga"; `UpcomingBillsCard` (dashboard) lists all unpaid ones, regardless of the selected year.
+- **Schedule forecast and snooze:** `describeForecast` and `activeSnooze` (`features/schedules/utils/schedule-labels.ts`). Snoozing is offered in the "⋮" menu of overdue plans.
 - **Date fields:** use `DatePicker` from `@lib/ui/components/DatePicker` (value in `YYYY-MM-DD`), not `<input type="date">`.
 - **Dates:** send calendar days as `YYYY-MM-DD` (`todayDateInputValue()` for the user's local today) and display them with `formatDate` (UTC).
 - **Numbers typed by the user:** `parseDecimal` (accepts `5,899` and `5.899`) for liters/price; `formatCurrencyInput` + `parseValue` for R$ amounts.
@@ -599,7 +601,7 @@ pnpm biome check --write .
 
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 

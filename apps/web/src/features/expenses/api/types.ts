@@ -34,6 +34,8 @@ export interface Expense {
   paymentMethod: PaymentMethod | null
   receiptUrl: string | null
   notes: string | null
+  /** `false` = a pagar; `date` é o vencimento */
+  isPaid: boolean
   createdAt: string
   updatedAt: string
 }
@@ -49,6 +51,7 @@ export interface CreateExpenseDTO {
   odometerKm?: number | null
   paymentMethod?: PaymentMethod | null
   notes?: string | null
+  isPaid?: boolean
 }
 
 export type UpdateExpenseDTO = Partial<Omit<CreateExpenseDTO, 'vehicleId'>>
@@ -57,6 +60,7 @@ export interface ListExpensesParams extends PeriodParams {
   vehicleId?: string
   category?: ExpenseCategory
   search?: string
+  isPaid?: boolean
 }
 
 export interface ExpenseSuggestionsParams {

@@ -29,6 +29,8 @@ export interface CreateMaintenancePayload {
   totalAmount?: number
   notes?: string | null
   items?: MaintenanceItemPayload[]
+  /** Tarefas de oficina resolvidas nesta ida; recebem baixa ao salvar */
+  completedTaskIds?: string[]
 }
 
 /** `items`, quando enviado, substitui a lista inteira */

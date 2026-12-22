@@ -3,7 +3,10 @@ import { Inject, Injectable } from '@nestjs/common'
 
 import type { ListVehiclesParams } from '../../domain/dto/vehicle.payload'
 import { Vehicle } from '../../domain/vehicle.entity'
-import { VehicleRepository } from '../../domain/vehicle.repository'
+import {
+  type OdometerReading,
+  VehicleRepository
+} from '../../domain/vehicle.repository'
 import { PrismaVehicleMapper } from './prisma.vehicle.mapper'
 
 @Injectable()
@@ -44,6 +47,28 @@ export class PrismaVehicleRepository implements VehicleRepository {
     })
 
     return vehicles.map(PrismaVehicleMapper.toDomain)
+  }
+
+  async listOdometerReadings(
+    userId: string,
+    since: Date
+  ): Promise<OdometerReading[]> {
+    const query = {
+      where: { userId, date: { gte: since } },
+      select: { vehicleId: true, date: true, odometerKm: true }
+    }
+
+    const readings = await Promise.all([
+      this.prisma.fuelLog.findMany(query),
+      this.prisma.vehicleExpense.findMany(query),
+      this.prisma.maintenanceRecord.findMany(query)
+    ])
+
+    return readings
+      .flat()
+      .filter(
+        (reading): reading is OdometerReading => reading.odometerKm !== null
+      )
   }
 
   async create(vehicle: Vehicle): Promise<void> {

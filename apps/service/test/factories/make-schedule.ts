@@ -53,6 +53,7 @@ export function makeSchedule(
     alertKmBefore: 500,
     alertStatus: 'ON_TRACK',
     lastNotifiedAt: null,
+    snoozedUntil: null,
     isActive: true,
     createdAt: faker.date.past(),
     updatedAt: faker.date.recent(),

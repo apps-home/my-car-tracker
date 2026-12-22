@@ -81,6 +81,12 @@ export class UpdateScheduleDTO extends PartialType(
   @IsOptional()
   @IsBoolean()
   isActive?: boolean
+
+  /** Sem avisos até este dia (`YYYY-MM-DD`); `null` retoma */
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  snoozedUntil?: Date | null
 }
 
 export class ListSchedulesQueryDTO {

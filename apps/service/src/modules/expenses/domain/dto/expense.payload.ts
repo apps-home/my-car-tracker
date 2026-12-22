@@ -13,6 +13,8 @@ export interface CreateExpensePayload {
   odometerKm?: number | null
   paymentMethod?: PaymentMethod | null
   notes?: string | null
+  /** `false` = a pagar, com vencimento em `date`; sem valor, depende da data */
+  isPaid?: boolean
 }
 
 export type UpdateExpensePayload = Partial<
@@ -25,6 +27,7 @@ export interface ListExpensesParams extends PeriodFilter {
   category?: ExpenseCategory
   /** Busca na descrição e no local/rota, sem diferenciar maiúsculas */
   search?: string
+  isPaid?: boolean
 }
 
 export interface ExpenseSuggestionsParams {

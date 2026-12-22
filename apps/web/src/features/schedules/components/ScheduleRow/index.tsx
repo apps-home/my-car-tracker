@@ -5,7 +5,11 @@ import { cn } from '@lib/ui/lib/utils'
 import { formatDate } from '@/shared/utils/format-date'
 
 import type { Schedule } from '../../api/types'
-import { describeDue, describeInterval } from '../../utils/schedule-labels'
+import {
+  describeDue,
+  describeForecast,
+  describeInterval
+} from '../../utils/schedule-labels'
 import { ScheduleActionsMenu } from '../ScheduleActionsMenu'
 import { pickProgress } from '../ScheduleCard'
 
@@ -36,6 +40,7 @@ export function ScheduleRow({
   onDelete
 }: ScheduleRowProps) {
   const { main } = pickProgress(schedule)
+  const forecast = schedule.isActive ? describeForecast(schedule) : null
   const percent = Math.min(100, Math.max(0, main?.percent ?? 0))
 
   return (
@@ -53,6 +58,9 @@ export function ScheduleRow({
             ? describeDue(schedule)
             : 'Pausado (não gera alertas)'}
         </p>
+        {forecast && (
+          <p className="text-muted-foreground text-xs">{forecast}</p>
+        )}
       </div>
 
       <div className="col-start-2 row-start-1 md:col-start-5">

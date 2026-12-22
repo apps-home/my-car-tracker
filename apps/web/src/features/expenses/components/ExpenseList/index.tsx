@@ -8,7 +8,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from '@lib/ui/components/dropdown-menu'
-import { MoreVertical, Pencil, RotateCw, Trash2 } from 'lucide-react'
+import {
+  Check,
+  MoreVertical,
+  Pencil,
+  RotateCw,
+  Trash2,
+  Undo2
+} from 'lucide-react'
 
 import { formatCurrency } from '@/shared/utils/format-currency'
 import { formatDate } from '@/shared/utils/format-date'
@@ -16,10 +23,12 @@ import { formatKm } from '@/shared/utils/format-number'
 import { PAYMENT_METHOD_LABELS } from '@/shared/utils/payment-methods'
 
 import type { Expense } from '../../api/types'
+import { useUpdateExpense } from '../../hooks/use-expenses'
 import {
   EXPENSE_CATEGORY_ICONS,
   EXPENSE_CATEGORY_LABELS
 } from '../../utils/category-labels'
+import { daysUntil, describeDueDate } from '../../utils/due-label'
 
 interface ExpenseListProps {
   expenses: Expense[]
@@ -34,6 +43,8 @@ export function ExpenseList({
   onRelaunch,
   onDelete
 }: ExpenseListProps) {
+  const { mutate: updateExpense } = useUpdateExpense()
+
   return (
     <ul data-slot="expense-list" className="divide-y rounded-lg border bg-card">
       {expenses.map((expense) => {
@@ -52,6 +63,15 @@ export function ExpenseList({
                 <Badge variant="outline">
                   {EXPENSE_CATEGORY_LABELS[expense.category]}
                 </Badge>
+                {!expense.isPaid && (
+                  <Badge
+                    variant={
+                      daysUntil(expense.date) < 0 ? 'destructive' : 'secondary'
+                    }
+                  >
+                    A pagar · {describeDueDate(expense.date).toLowerCase()}
+                  </Badge>
+                )}
               </div>
               <p className="text-muted-foreground text-xs">
                 {formatDate(expense.date)}
@@ -78,7 +98,26 @@ export function ExpenseList({
               >
                 <MoreVertical />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-40 p-1">
+              <DropdownMenuContent align="end" className="w-48 p-1">
+                <DropdownMenuItem
+                  onClick={() =>
+                    updateExpense({
+                      id: expense.id,
+                      dto: { isPaid: !expense.isPaid }
+                    })
+                  }
+                  className="gap-2 py-2"
+                >
+                  {expense.isPaid ? (
+                    <>
+                      <Undo2 /> Voltar para a pagar
+                    </>
+                  ) : (
+                    <>
+                      <Check /> Marcar como paga
+                    </>
+                  )}
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => onEdit(expense)}
                   className="gap-2 py-2"

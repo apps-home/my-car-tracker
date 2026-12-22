@@ -1,9 +1,14 @@
 import type { ListVehiclesParams } from '@/modules/vehicles/domain/dto/vehicle.payload'
 import type { Vehicle } from '@/modules/vehicles/domain/vehicle.entity'
-import type { VehicleRepository } from '@/modules/vehicles/domain/vehicle.repository'
+import type {
+  OdometerReading,
+  VehicleRepository
+} from '@/modules/vehicles/domain/vehicle.repository'
 
 export class InMemoryVehicleRepository implements VehicleRepository {
   public items: Vehicle[] = []
+  /** Km dos lançamentos (no Prisma vem das tabelas deles) */
+  public odometerReadings: OdometerReading[] = []
 
   async findById(id: string, userId: string): Promise<Vehicle | null> {
     const vehicle = this.items.find(
@@ -25,6 +30,19 @@ export class InMemoryVehicleRepository implements VehicleRepository {
 
   async findManyByIdsForSystem(ids: string[]): Promise<Vehicle[]> {
     return this.items.filter((item) => ids.includes(item.id))
+  }
+
+  async listOdometerReadings(
+    userId: string,
+    since: Date
+  ): Promise<OdometerReading[]> {
+    const ids = this.items
+      .filter((item) => item.userId === userId)
+      .map((item) => item.id)
+
+    return this.odometerReadings.filter(
+      ({ vehicleId, date }) => ids.includes(vehicleId) && date >= since
+    )
   }
 
   async create(vehicle: Vehicle): Promise<void> {

@@ -25,6 +25,7 @@ import { MaintenanceAlertsCard } from '@/features/dashboard/components/Maintenan
 import { MonthlyCostChart } from '@/features/dashboard/components/MonthlyCostChart'
 import { RecentEntries } from '@/features/dashboard/components/RecentEntries'
 import { TcoBreakdownCard } from '@/features/dashboard/components/TcoBreakdownCard'
+import { UpcomingBillsCard } from '@/features/dashboard/components/UpcomingBillsCard'
 import { UpcomingTasksCard } from '@/features/dashboard/components/UpcomingTasksCard'
 import {
   useAnalyticsOverview,
@@ -99,6 +100,11 @@ export default function DashboardClient() {
       { vehicleId: vehicle?.id, year: overviewYearNumber },
       !!vehicle
     )
+  // Sem filtro de ano: as contas de janeiro precisam aparecer em dezembro
+  const { data: bills = [] } = useExpenses(
+    { vehicleId: vehicle?.id, isPaid: false },
+    !!vehicle
+  )
   const { data: tasks = [] } = useMaintenanceTasks(vehicle?.id)
   const { data: schedules = [] } = useSchedules(
     { vehicleId: vehicle?.id },
@@ -278,7 +284,7 @@ export default function DashboardClient() {
               </div>
               <RecentEntries
                 fuelLogs={fuelLogs}
-                expenses={expenses}
+                expenses={expenses.filter((expense) => expense.isPaid)}
                 maintenances={maintenances}
                 title={
                   isCurrentYear
@@ -287,6 +293,8 @@ export default function DashboardClient() {
                 }
               />
             </div>
+
+            <UpcomingBillsCard expenses={bills} />
 
             <div className="grid gap-4 lg:grid-cols-2">
               <MaintenanceAlertsCard schedules={schedules} />

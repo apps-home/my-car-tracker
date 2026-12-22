@@ -38,6 +38,8 @@ export function makeExpense(override: Partial<ExpenseProps> = {}): Expense {
     paymentMethod: null,
     receiptUrl: null,
     notes: null,
+    isPaid: true,
+    lastNotifiedAt: null,
     createdAt: faker.date.past(),
     updatedAt: faker.date.recent(),
     ...override
