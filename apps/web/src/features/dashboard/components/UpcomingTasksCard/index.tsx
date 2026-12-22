@@ -8,7 +8,14 @@ import {
   CardHeader,
   CardTitle
 } from '@lib/ui/components/card'
-import { ClipboardList } from 'lucide-react'
+import { cn } from '@lib/ui/lib/utils'
+import {
+  CalendarClock,
+  ClipboardList,
+  type LucideIcon,
+  Repeat,
+  Wrench
+} from 'lucide-react'
 import Link from 'next/link'
 
 import type { MaintenanceTask } from '@/features/maintenances/api/types'
@@ -58,18 +65,34 @@ const GROUPS: {
   priority: MaintenanceTask['priority']
   title: string
   hint: string
+  icon: LucideIcon
+  headerClassName: string
+  iconClassName: string
 }[] = [
   {
     priority: 'RECURRING',
     title: 'Periódicas',
-    hint: 'repetem a cada intervalo'
+    hint: 'repetem a cada intervalo',
+    icon: Repeat,
+    headerClassName: 'bg-chart-2/10',
+    iconClassName: 'text-chart-2'
   },
   {
     priority: 'NEXT_VISIT',
     title: 'Próxima manutenção',
-    hint: 'para a próxima ida à oficina'
+    hint: 'para a próxima ida à oficina',
+    icon: Wrench,
+    headerClassName: 'bg-chart-4/10',
+    iconClassName: 'text-chart-4'
   },
-  { priority: 'FUTURE', title: 'Futuras', hint: 'longo prazo' }
+  {
+    priority: 'FUTURE',
+    title: 'Futuras',
+    hint: 'longo prazo',
+    icon: CalendarClock,
+    headerClassName: 'bg-chart-3/10',
+    iconClassName: 'text-chart-3'
+  }
 ]
 
 function formatInterval(days: number | null) {
@@ -120,18 +143,28 @@ export function UpcomingTasksCard({
         </CardAction>
       </CardHeader>
       {groups.length > 0 && (
-        <CardContent className="flex flex-col gap-5">
+        <CardContent className="flex flex-col gap-4">
           {groups.map((group) => (
-            <section key={group.priority}>
-              <h3 className="mb-1 flex items-baseline justify-between gap-2 border-b pb-1.5">
-                <span className="font-semibold text-xs uppercase tracking-wider">
-                  {group.title} · {group.items.length}
-                </span>
-                <span className="text-muted-foreground text-xs">
+            <section
+              key={group.priority}
+              className="overflow-hidden rounded-lg ring-1 ring-foreground/15"
+            >
+              <h3
+                className={cn(
+                  'flex items-center gap-2 px-3 py-2.5',
+                  group.headerClassName
+                )}
+              >
+                <group.icon
+                  className={cn('size-4 shrink-0', group.iconClassName)}
+                />
+                <span className="font-semibold text-sm">{group.title}</span>
+                <Badge variant="secondary">{group.items.length}</Badge>
+                <span className="ml-auto text-right text-muted-foreground text-xs">
                   {group.hint}
                 </span>
               </h3>
-              <ul className="divide-y text-xs">
+              <ul className="divide-y divide-foreground/10 px-3 text-xs">
                 {group.items.slice(0, limit).map(({ task, date, label }) => (
                   <li key={task.id} className="flex items-center gap-3 py-2">
                     <div className="min-w-0 flex-1">
@@ -156,7 +189,7 @@ export function UpcomingTasksCard({
                 ))}
               </ul>
               {group.items.length > limit && (
-                <p className="mt-1 text-muted-foreground text-xs">
+                <p className="border-foreground/10 border-t px-3 py-2 text-muted-foreground text-xs">
                   + {group.items.length - limit} em {group.title.toLowerCase()}
                 </p>
               )}
