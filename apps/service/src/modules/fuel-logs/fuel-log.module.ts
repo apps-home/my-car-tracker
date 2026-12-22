@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 
 import { VehicleModule } from '../vehicles/vehicle.module'
+import { VehicleTankCapacityUpdatedListener } from './adapters/vehicle-tank-capacity-updated.listener'
 import { CreateFuelLogUseCase } from './application/use-cases/create-fuel-log'
 import { DeleteFuelLogUseCase } from './application/use-cases/delete-fuel-log'
 import { FindFuelLogByIdUseCase } from './application/use-cases/find-fuel-log'
@@ -21,7 +22,8 @@ import { PrismaFuelLogRepository } from './infra/repositories/prisma.fuel-log.re
     GetFuelLogSummaryUseCase,
     FindFuelLogByIdUseCase,
     UpdateFuelLogUseCase,
-    DeleteFuelLogUseCase
+    DeleteFuelLogUseCase,
+    VehicleTankCapacityUpdatedListener
   ],
   exports: [FuelLogRepository]
 })

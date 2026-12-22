@@ -171,12 +171,39 @@ describe('FuelLog entity', () => {
         consumptionKmPerLiter: 12.5,
         costPerKm: 0.47,
         periodLiters: 40,
-        periodCost: 235
+        periodCost: 235,
+        isEstimated: false,
+        isMixedFuel: false,
+        coveredBy: null
       }
 
       expect(fuelLog.applyConsumption(result)).toBe(true)
       expect(fuelLog.consumptionKmPerLiter).toBe(12.5)
       expect(fuelLog.applyConsumption(result)).toBe(false)
     })
+  })
+})
+
+describe('FuelLog tank level', () => {
+  it('should keep the level of a partial fill and clear it on a full tank', () => {
+    const fuelLog = FuelLog.create(
+      'user-1',
+      makeFuelLogPayload({ isFullTank: false, tankLevelPercent: 50 })
+    )
+
+    expect(fuelLog.tankLevelPercent).toBe(50)
+
+    fuelLog.update({ isFullTank: true })
+
+    expect(fuelLog.tankLevelPercent).toBeNull()
+  })
+
+  it.each([-1, 101, 12.5])('should reject the level %s', (level) => {
+    expect(() =>
+      FuelLog.create(
+        'user-1',
+        makeFuelLogPayload({ isFullTank: false, tankLevelPercent: level })
+      )
+    ).toThrow(PayloadError)
   })
 })

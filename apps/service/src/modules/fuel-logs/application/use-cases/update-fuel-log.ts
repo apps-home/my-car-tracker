@@ -60,7 +60,10 @@ export class UpdateFuelLogUseCase {
       return left(odometerError)
     }
 
-    const changed = recalculateChain([...others, fuelLog])
+    const changed = recalculateChain(
+      [...others, fuelLog],
+      vehicle.fuelTankCapacityLiters
+    )
 
     await this.fuelLogRepository.save(fuelLog)
     await this.fuelLogRepository.saveConsumption(

@@ -66,10 +66,12 @@ export interface AnalyticsOverview {
   distanceDrivenKm: number
   /** Custo total por km rodado (TCO ÷ distanceDrivenKm) */
   totalCostPerKm: number | null
-  /** Custo apenas de combustível por km (nos períodos fechados por tanque cheio) */
+  /** Custo apenas de combustível por km (nos períodos medidos ou estimados) */
   fuelCostPerKm: number | null
-  /** Consumo médio (km/L) nos períodos fechados por tanque cheio */
+  /** Consumo médio (km/L) nos períodos medidos ou estimados */
   consumptionKmPerLiter: number | null
+  /** O consumo e o custo por km incluem períodos estimados pelo nível do tanque */
+  isConsumptionEstimated: boolean
   /** Paridade real etanol/gasolina do veículo no período */
   ethanolParity: number | null
   /** Total de litros abastecidos no período */

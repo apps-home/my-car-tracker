@@ -107,6 +107,10 @@ features/<feature>/
 - **Active vehicle:** `useActiveVehicle()` (`features/vehicles/hooks/use-active-vehicle.ts`) returns the vehicle chosen in the header `VehicleSelector`, kept in `localStorage` (falls back to the first active vehicle). Pages and forms work on this vehicle.
 - **Quick entry:** `QuickActions` (floating `+` button in the `(application)` layout) opens `FuelLogFormDialog`, `ExpenseFormDialog` or `MaintenanceFormDialog`. Forms use `ResponsiveDialog` (bottom `Sheet` on mobile, `Dialog` on desktop). Pages open their create form with `?new=1` (nuqs), used by the manifest shortcuts.
 - **Notes import:** `/import` (botão "Importar do Notes" em abastecimentos e manutenções) lê o texto no service, mostra a prévia editável (`features/imports/utils/drafts.ts`) e grava o que ficou marcado. Abastecimentos importados vêm com `odometerKm`, `liters` e `pricePerLiter` nulos: a lista mostra "Importado · sem km" e o formulário aceita mantê-los vazios.
+- **Tank level:** the fuel form has one field for the gauge after filling (`features/fuel-logs/utils/tank-level.ts`); "Cheio" sends `isFullTank`, the others send `tankLevelPercent`. Show estimated consumption (`isConsumptionEstimated`) as such ("≈", "Estimado").
+- **Workshop tasks:** `MaintenanceTasksCard` (maintenances page) manages the "Para fazer na oficina" list; `UpcomingTasksCard` (dashboard) shows only pending tasks that have a date, grouped by type. They are separate from the preventive plans in `/schedules`.
+- **Relaunch expense:** "Relançar" in the expense list opens `ExpenseFormDialog` with `relaunchOf`: a new entry with the same data, dated one year later, with years in the text bumped ("IPVA 2026" → "IPVA 2027").
+- **Date fields:** use `DatePicker` from `@lib/ui/components/DatePicker` (value in `YYYY-MM-DD`), not `<input type="date">`.
 - **Dates:** send calendar days as `YYYY-MM-DD` (`todayDateInputValue()` for the user's local today) and display them with `formatDate` (UTC).
 - **Numbers typed by the user:** `parseDecimal` (accepts `5,899` and `5.899`) for liters/price; `formatCurrencyInput` + `parseValue` for R$ amounts.
 - **Invalidation:** fuel log, expense and maintenance mutations also invalidate `VEHICLES_QUERY_KEY`, `SCHEDULES_QUERY_KEY` and `ANALYTICS_QUERY_KEY`, since they may raise the odometer, renew preventive schedules or update TCO totals.
@@ -226,7 +230,7 @@ Import them by package name, e.g. `import { Button } from '@lib/ui/components/bu
 
 ### Custom Components (`src/shared/components/<Name>/`)
 
-Generic custom components (no feature, API or app data) live in `@lib/ui` as `packages/lib-ui/src/components/<Name>/index.tsx` and must be registered in its `package.json` `exports` (see `packages/lib-ui/AGENTS.md`). Already there: `ConfirmDeleteDialog`, `FilterSelect`, `ModeToggle`, plus `ThemeProvider` in `@lib/ui/providers/theme-provider`. Only app-specific components stay in `src/shared/components/`.
+Generic custom components (no feature, API or app data) live in `@lib/ui` as `packages/lib-ui/src/components/<Name>/index.tsx` and must be registered in its `package.json` `exports` (see `packages/lib-ui/AGENTS.md`). Already there: `ConfirmDeleteDialog`, `DatePicker`, `FilterSelect`, `ModeToggle`, plus `ThemeProvider` in `@lib/ui/providers/theme-provider`. Only app-specific components stay in `src/shared/components/`.
 
 When creating a **custom** (non-shadcn) component, follow this pattern:
 

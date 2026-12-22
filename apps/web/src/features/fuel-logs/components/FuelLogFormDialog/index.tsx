@@ -1,11 +1,9 @@
 'use client'
 
 import { Button } from '@lib/ui/components/button'
-import { Checkbox } from '@lib/ui/components/checkbox'
 import { DatePicker } from '@lib/ui/components/DatePicker'
 import { FilterSelect } from '@lib/ui/components/FilterSelect'
 import { Input } from '@lib/ui/components/input'
-import { Label } from '@lib/ui/components/label'
 import { Skeleton } from '@lib/ui/components/skeleton'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
@@ -37,6 +35,11 @@ import {
   useFuelLogs,
   useUpdateFuelLog
 } from '../../hooks/use-fuel-logs'
+import {
+  TANK_LEVEL_FULL,
+  TANK_LEVEL_OPTIONS,
+  TANK_LEVEL_UNKNOWN
+} from '../../utils/tank-level'
 
 interface FuelLogFormDialogProps {
   open: boolean
@@ -50,6 +53,22 @@ interface FuelLogFormDialogProps {
 const FULL_TANK_RATIO = 0.9
 
 const NO_PAYMENT = 'NONE'
+
+function initialTankLevel(fuelLog?: FuelLog | null) {
+  if (fuelLog?.isFullTank) return TANK_LEVEL_FULL
+
+  return fuelLog?.tankLevelPercent != null
+    ? String(fuelLog.tankLevelPercent)
+    : TANK_LEVEL_UNKNOWN
+}
+
+function tankLevelHint(tankLevel: string, capacity: number | null) {
+  if (tankLevel === TANK_LEVEL_FULL) return 'Usado no km/L exato'
+
+  return capacity
+    ? 'Estima o km/L sem encher o tanque'
+    : 'Para estimar o km/L, informe a capacidade do tanque no veículo'
+}
 
 const FUEL_TYPE_OPTIONS = FUEL_TYPES.map((value) => ({
   value,
@@ -157,9 +176,9 @@ function FuelLogForm({
   const [total, setTotal] = useState(toDecimalInput(fuelLog?.totalCost, 2))
   // Qual dos dois o usuário digitou por último decide o que é calculado
   const [lastEdited, setLastEdited] = useState<'liters' | 'total'>('liters')
-  const [isFullTank, setIsFullTank] = useState(fuelLog?.isFullTank ?? false)
-  // Depois que o usuário mexe no checkbox, a sugestão automática para
-  const [isFullTankTouched, setIsFullTankTouched] = useState(!!fuelLog)
+  const [tankLevel, setTankLevel] = useState(initialTankLevel(fuelLog))
+  // Depois que o usuário escolhe o nível, a sugestão automática para
+  const [isTankLevelTouched, setIsTankLevelTouched] = useState(!!fuelLog)
   const [reimbursed, setReimbursed] = useState(
     fuelLog?.reimbursedAmount ? toDecimalInput(fuelLog.reimbursedAmount, 2) : ''
   )
@@ -170,6 +189,7 @@ function FuelLogForm({
   const [paymentMethod, setPaymentMethod] = useState<string>(
     fuelLog?.paymentMethod ?? NO_PAYMENT
   )
+  const [notes, setNotes] = useState(fuelLog?.notes ?? '')
 
   const { mutateAsync: createFuelLog, isPending: isCreating } =
     useCreateFuelLog()
@@ -181,9 +201,13 @@ function FuelLogForm({
   function suggestFullTank(litersValue: number | null) {
     const capacity = vehicle.fuelTankCapacityLiters
 
-    if (isFullTankTouched || !capacity || !litersValue) return
+    if (isTankLevelTouched || !capacity || !litersValue) return
 
-    setIsFullTank(litersValue >= capacity * FULL_TANK_RATIO)
+    setTankLevel(
+      litersValue >= capacity * FULL_TANK_RATIO
+        ? TANK_LEVEL_FULL
+        : TANK_LEVEL_UNKNOWN
+    )
   }
 
   function handleLitersChange(value: string) {
@@ -298,10 +322,15 @@ function FuelLogForm({
       totalCost: computedTotal,
       reimbursedAmount: reimbursedValue > 0 ? round(reimbursedValue, 2) : 0,
       sharedWith: sharedWith.trim() || null,
-      isFullTank,
+      isFullTank: tankLevel === TANK_LEVEL_FULL,
+      tankLevelPercent:
+        tankLevel === TANK_LEVEL_FULL || tankLevel === TANK_LEVEL_UNKNOWN
+          ? null
+          : Number(tankLevel),
       gasStationName: gasStationName.trim() || null,
       paymentMethod:
-        paymentMethod === NO_PAYMENT ? null : (paymentMethod as PaymentMethod)
+        paymentMethod === NO_PAYMENT ? null : (paymentMethod as PaymentMethod),
+      notes: notes.trim() || null
     }
 
     try {
@@ -398,24 +427,21 @@ function FuelLogForm({
           onChange={(e) => handleTotalChange(e.target.value)}
         />
       </FormField>
-      <div className="flex flex-col gap-1 self-center pt-4">
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="fuel-full-tank"
-            checked={isFullTank}
-            onCheckedChange={(checked) => {
-              setIsFullTank(checked === true)
-              setIsFullTankTouched(true)
-            }}
-          />
-          <Label htmlFor="fuel-full-tank" className="text-xs">
-            Completei o tanque
-          </Label>
-        </div>
-        <p className="text-muted-foreground text-xs leading-snug">
-          Necessário para calcular o km/L
-        </p>
-      </div>
+      <FormField
+        id="fuel-tank-level"
+        label="Ponteiro depois de abastecer"
+        hint={tankLevelHint(tankLevel, vehicle.fuelTankCapacityLiters)}
+      >
+        <FilterSelect
+          value={tankLevel}
+          onChange={(value) => {
+            setTankLevel(value)
+            setIsTankLevelTouched(true)
+          }}
+          options={TANK_LEVEL_OPTIONS}
+          className="sm:w-full"
+        />
+      </FormField>
       <FormField id="fuel-station" label="Posto">
         <Input
           id="fuel-station"
@@ -457,9 +483,22 @@ function FuelLogForm({
           onChange={(e) => setSharedWith(e.target.value)}
         />
       </FormField>
+      <FormField
+        id="fuel-notes"
+        label="Observações"
+        className="min-[400px]:col-span-2"
+      >
+        <Input
+          id="fuel-notes"
+          placeholder="Opcional"
+          maxLength={1000}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
+      </FormField>
       <p className="text-muted-foreground text-xs min-[400px]:col-span-2">
-        O consumo (km/L) é calculado entre dois tanques cheios. Abastecimentos
-        parciais entram na conta do próximo tanque cheio.
+        Entre dois tanques cheios, o consumo (km/L) é exato. Nos parciais, ele é
+        estimado pelo ponteiro; se o trecho for curto, entra no próximo.
       </p>
       <Button
         type="submit"

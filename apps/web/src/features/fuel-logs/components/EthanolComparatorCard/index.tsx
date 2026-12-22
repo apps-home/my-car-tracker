@@ -101,6 +101,9 @@ export function EthanolComparatorCard({
         <p className="col-span-2 text-muted-foreground">
           Com os últimos preços pagos, o etanol está a{' '}
           {formatDecimal(priceRatio * 100, 1)}% da gasolina.
+          {(ethanol.isConsumptionEstimated ||
+            gasoline.isConsumptionEstimated) &&
+            ' O consumo inclui estimativas pelo ponteiro.'}
         </p>
       </CardContent>
     </Card>

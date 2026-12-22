@@ -55,7 +55,10 @@ export class CreateFuelLogUseCase {
       return left(odometerError)
     }
 
-    const changed = recalculateChain([...existing, fuelLog])
+    const changed = recalculateChain(
+      [...existing, fuelLog],
+      vehicle.fuelTankCapacityLiters
+    )
 
     await this.fuelLogRepository.create(fuelLog)
     await this.fuelLogRepository.saveConsumption(

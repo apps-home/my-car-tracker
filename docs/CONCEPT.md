@@ -145,6 +145,7 @@ O banco `my_car_tracker_db` utiliza dois schemas PostgreSQL:
 | `maintenance_records` | Registro de uma ida à oficina / revisão executada (preventiva ou corretiva). Armazena data, odômetro, oficina, valor de mão de obra, valor de peças, valor total e anexo da nota fiscal/OS (Cloudflare R2). |
 | `maintenance_items` | Peças ou serviços individuais dentro de um `maintenance_record` (ex.: "Óleo 5W30 Sintético", "Filtro de Óleo", "Pastilhas de Freio Dianteiras"), com custo individual, garantia em meses (`warrantyMonths`) e vínculo opcional com um agendamento periódico (`scheduleId`). |
 | `maintenance_schedules` | Regras de manutenção preventiva/periódica configuradas para o veículo (ex.: "Troca de Óleo e Filtro" a cada **6 meses** ou **10.000 km**). Controla a última execução, o próximo vencimento (data e km) e o status atual. |
+| `maintenance_tasks` | Lista "Para fazer na oficina": pendências da próxima visita, itens futuros (com mês/ano alvo opcional) e tarefas periódicas por intervalo de dias (lavagem, calibragem). Não tem km, custo nem vínculo com `maintenance_schedules`. |
 
 ### 4.2 Definição do Schema Prisma
 
@@ -172,6 +173,7 @@ datasource db {
 //   expenses             VehicleExpense[]
 //   maintenanceRecords   MaintenanceRecord[]
 //   maintenanceSchedules MaintenanceSchedule[]
+//   maintenanceTasks     MaintenanceTask[]
 // }
 
 // ==========================================
@@ -209,6 +211,7 @@ enum PaymentMethod {
   CREDIT_CARD
   DEBIT_CARD
   CASH
+  MEAL_VOUCHER  // Vale-refeição / vale-alimentação (VR/VA)
 
   @@schema("my-car-tracker")
 }
@@ -233,6 +236,14 @@ enum ScheduleAlertStatus {
   ON_TRACK      // Em dia
   DUE_SOON      // Próximo do vencimento (dentro da janela de alerta)
   OVERDUE       // Vencido (por tempo ou por km)
+
+  @@schema("my-car-tracker")
+}
+
+enum MaintenanceTaskPriority {
+  NEXT_VISIT // Próxima parada na oficina
+  FUTURE // Futuras manutenções / Upgrades / Longo prazo
+  RECURRING // Tarefa periódica (lavagem, água do radiador, calibragem)
 
   @@schema("my-car-tracker")
 }
@@ -262,6 +273,7 @@ model Vehicle {
   expenses             VehicleExpense[]
   maintenanceRecords   MaintenanceRecord[]
   maintenanceSchedules MaintenanceSchedule[]
+  maintenanceTasks     MaintenanceTask[]
 
   @@index([userId, isActive])
   @@map("vehicles")
@@ -279,13 +291,17 @@ model FuelLog {
   liters                Decimal?       @db.Decimal(10, 3) // Ex.: 42.350 L
   pricePerLiter         Decimal?       @db.Decimal(10, 3) // Ex.: R$ 5.899
   totalCost             Decimal        @db.Decimal(12, 2) // Ex.: R$ 249.82
+  reimbursedAmount      Decimal        @default(0) @db.Decimal(12, 2) // Ajuda / divisão de combustível recebida
+  sharedWith            String?        // Quem ajudou (ex.: "Pai, Mãe")
   isFullTank            Boolean        @default(true)     // Essencial para cálculo exato de km/L
+  tankLevelPercent      Int?           // Ponteiro depois de abastecer (0-100), para estimar o km/L; vazio no tanque cheio
   gasStationName        String?        // Nome do posto / bandeira
   paymentMethod         PaymentMethod?
   // Calculado automaticamente quando isFullTank = true e o anterior também foi tanque cheio
   distanceDrivenKm      Int?
   consumptionKmPerLiter Decimal?       @db.Decimal(10, 2) // Ex.: 12.45 km/L
   costPerKm             Decimal?       @db.Decimal(10, 4) // Ex.: R$ 0.4738 / km
+  isConsumptionEstimated Boolean       @default(false)    // true quando o consumo veio do nível do tanque
   notes                 String?
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
@@ -411,6 +427,33 @@ model MaintenanceSchedule {
   @@map("maintenance_schedules")
   @@schema("my-car-tracker")
 }
+
+model MaintenanceTask {
+  id           String                  @id @default(uuid())
+  vehicleId    String
+  userId       String
+  title        String // Ex.: "Para-barro esquerdo", "Sensor de ré"
+  priority     MaintenanceTaskPriority @default(NEXT_VISIT)
+  targetYear   Int? // Ex.: 2026, 2027
+  targetMonth  Int? // 1-12, usado junto com targetYear (mês/ano)
+  // Tarefas periódicas (priority = RECURRING)
+  intervalDays Int? // Repete a cada X dias (meses = 30 dias)
+  lastDoneAt   DateTime? // Última vez que foi feito
+  nextDueDate  DateTime? // lastDoneAt + intervalDays (ou primeiro vencimento)
+  notes        String? // Ex.: "verificar"
+  isCompleted  Boolean                 @default(false)
+  completedAt  DateTime?
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId, isCompleted, priority])
+  @@index([userId])
+  @@map("maintenance_tasks")
+  @@schema("my-car-tracker")
+}
 ```
 
 ---
@@ -472,8 +515,32 @@ Ao criar um novo carro, o usuário pode selecionar quais planos preventivos dese
     - `costPerKm = currentLog.totalCost / distanceDrivenKm`
 - **Abastecimento Parcial (`isFullTank = false`)**:
   - Quando o usuário coloca apenas R$ 50,00 ou R$ 100,00 sem encher o tanque, o sistema registra o gasto normalmente, mas aguarda o próximo `isFullTank = true` somando os litros parciais intermediários para calcular a média real do período sem distorcer o `km/L`.
+- **Estimativa pelo Ponteiro (sem tanque cheio)**:
+  - Em cada abastecimento o usuário pode informar o nível do tanque depois de abastecer (`tankLevelPercent`; o tanque cheio vale 100%). Com a capacidade do tanque cadastrada no veículo:
+    - `litrosGastos = nível no início + litros abastecidos no período - nível no fim`
+    - `consumptionKmPerLiter = distanceDrivenKm / litrosGastos`, gravado com `isConsumptionEstimated = true`
+  - Só fecha uma estimativa quando o gasto passa de 1/4 do tanque, porque o erro do ponteiro distorceria trechos curtos. Até lá, o período continua aberto e soma os próximos abastecimentos.
+  - O cálculo exato entre dois tanques cheios tem prioridade. Nas médias, a estimativa de um trecho já incluído em um período exato não é somada de novo.
+  - Estimativas com mais de um combustível no período entram na média geral, mas não no consumo por combustível nem na paridade do etanol. Veículos com abastecimento de GNV não têm estimativa.
 - **Comparador Etanol vs. Gasolina**:
   - Com base no histórico real do próprio carro no sistema (ex.: o carro faz `8,2 km/L` no Etanol e `11,8 km/L` na Gasolina → paridade real do carro é `69,5%`, não os `70%` genéricos), o dashboard informa qual combustível tem o menor `R$/km` nos preços atuais.
+
+### 5.4 Divisão de Combustível
+- Um abastecimento pode registrar a ajuda recebida (`reimbursedAmount`) e quem ajudou (`sharedWith`). A ajuda não pode ser negativa nem maior que o `totalCost`.
+- `netCost = totalCost - reimbursedAmount` é o que saiu do bolso do usuário.
+- O `totalCost` continua sendo o valor cheio: gráficos, custo por km e TCO usam o valor bruto. O líquido aparece à parte (`netCost` no resumo de abastecimentos, `totalFuelReimbursed` e `netTotalCost` no analytics).
+
+### 5.5 Tarefas de Oficina (`MaintenanceTask`)
+Lista de lembretes, separada dos planos preventivos: não considera km, não gera alerta no Novu/n8n e não é baixada ao registrar uma manutenção.
+
+| Tipo (`priority`) | Uso | Conclusão |
+|---|---|---|
+| `NEXT_VISIT` | Resolver na próxima ida à oficina | Marcada como concluída (`isCompleted`, `completedAt`) |
+| `FUTURE` | Longo prazo e upgrades | Marcada como concluída |
+| `RECURRING` | Repete a cada `intervalDays` (obrigatório; meses contam 30 dias) | Nunca fica concluída: "Feito" grava `lastDoneAt` e recalcula `nextDueDate = lastDoneAt + intervalDays` |
+
+- `targetMonth` exige `targetYear`. Nas periódicas, os dois juntos definem o primeiro vencimento (dia 1º do mês); sem eles, o primeiro vencimento é a data de criação mais o intervalo.
+- Ao marcar como feita, o usuário informa o dia (hoje por padrão).
 
 ---
 
@@ -486,7 +553,7 @@ src/modules/
 ├── vehicles/          # CRUD de veículos, ativação/inativação, resumo do odômetro
 ├── fuel-logs/         # CRUD de abastecimentos, recálculo de consumo em cadeia e médias por combustível
 ├── expenses/          # CRUD de pedágios, estacionamento, IPVA, seguro, lavagens e multas
-├── maintenances/      # CRUD de manutenções de oficina + itens trocados + upload de NF no R2 + garantias ativas
+├── maintenances/      # CRUD de manutenções de oficina + itens trocados + upload de NF no R2 + garantias ativas + tarefas de oficina
 ├── schedules/         # CRUD de planos preventivos/periódicos, cálculo de vencimento e Cron Job de alertas
 ├── analytics/         # Dashboard TCO (Custo Total), evolução mensal por categoria, custo por km rodado
 └── user/              # Perfil do usuário Better Auth e preferências de alerta
@@ -500,6 +567,7 @@ src/modules/
 | **Fuel Logs** | `POST /fuel-logs`, `GET /fuel-logs`, `GET /fuel-logs/summary`, `PATCH/DELETE /fuel-logs/:id` | `vehicleId`, `fuelType`, `from`, `to`, `year`, `month` |
 | **Expenses** | `POST /expenses`, `GET /expenses`, `PATCH/DELETE /expenses/:id` | `vehicleId`, `category` (`TOLL`, `IPVA`, etc.), `from`, `to`, `search` |
 | **Maintenances** | `POST /maintenances`, `GET /maintenances`, `GET/PATCH/DELETE /maintenances/:id`, `POST /maintenances/:id/upload-invoice` | `vehicleId`, `type` (`PREVENTIVE`\|`CORRECTIVE`), `year`, `search` |
+| **Maintenance Tasks** | `GET/POST /maintenances/tasks`, `PATCH/DELETE /maintenances/tasks/:id` | `vehicleId`, `includeCompleted` |
 | **Schedules** | `POST /schedules`, `POST /schedules/seed-defaults`, `GET /schedules`, `PATCH/DELETE /schedules/:id` | `vehicleId`, `alertStatus` (`OVERDUE`\|`DUE_SOON`\|`ON_TRACK`) |
 | **Analytics** | `GET /analytics/overview`, `GET /analytics/monthly-costs` | `vehicleId`, `year`, `from`, `to` |
 
@@ -520,11 +588,11 @@ Como o uso principal substitui o **Notes do iPhone** (muitas vezes dentro do car
 
 ```text
 src/features/
-├── dashboard/         # Cards de resumo (Gasto no Mês, R$/km, Consumo Médio, Alertas de Manutenção Próximos) + Gráfico Mensal Empilhado
+├── dashboard/         # Cards de resumo (Gasto no Mês, R$/km, Consumo Médio, Alertas de Manutenção Próximos, Tarefas de Oficina com Data) + Gráfico Mensal Empilhado + aba Análise e TCO
 ├── vehicles/          # Seletor do veículo ativo no Header + ficha técnica e odômetro atual
 ├── fuel-logs/         # Tabela/Lista de abastecimentos, evolução do preço do combustível e card Etanol vs Gasolina
 ├── expenses/          # Gestão de Pedágios, IPVA, Seguro, Estacionamento e Lavagens com filtros via nuqs
-├── maintenances/      # Histórico de revisões, busca por peça trocada (ex.: "quando troquei a bateria?"), status de garantia e download da NF
+├── maintenances/      # Histórico de revisões, busca por peça trocada (ex.: "quando troquei a bateria?"), status de garantia, download da NF e card "Para fazer na oficina"
 └── schedules/         # Painel de Manutenções Preventivas com barras de progresso duplas (Tempo restante e Km restante)
 ```
 
@@ -544,22 +612,21 @@ Para cada manutenção periódica (ex.: *Troca de Óleo — 6 meses ou 10.000 km
 ## 8. Roteiro de Implementação (Roadmap)
 
 ### Fase 1: Fundação e Submódulos
-O repositório já tem o esqueleto: service (NestJS) e web (Next.js) com autenticação, perfil, avatar no R2 e Inbox do Novu; `lib-auth` e `lib-ui` como submódulos; e o `lib-my-car-tracker-db` com o schema da seção 4, ainda sem migrations.
-1. Publicar o `packages/lib-my-car-tracker-db` no repositório `apps-home/lib-my-car-tracker-db` e registrá-lo como submódulo; publicar o repositório `apps-home/my-car-tracker`.
-2. Criar o database `my_car_tracker_db` e o role `my_car_tracker` no cluster Neon (DEV) e na VM Oracle (PROD).
-3. Rodar a primeira migration (`pnpm --filter @lib/my-car-tracker-db migrate`) e criar os recursos próprios da seção 3.5 (Redis, Novu, R2, n8n, Sentry e deploy).
+1. ✅ Publicar o `packages/lib-my-car-tracker-db` no repositório `apps-home/lib-my-car-tracker-db` e registrá-lo como submódulo; publicar o repositório `apps-home/my-car-tracker`.
+2. ✅ Criar o database `my_car_tracker_db` e o role `my_car_tracker` no cluster Neon (DEV) e na VM Oracle (PROD).
+3. ✅ Rodar a primeira migration (`pnpm --filter @lib/my-car-tracker-db migrate`) e criar os recursos próprios da seção 3.5 (Redis, Novu, R2, n8n, Sentry e deploy).
 
 ### Fase 2: Core & Lançamentos do Dia a Dia (Substituição do iPhone Notes)
-1. Módulo `vehicles` (cadastro do carro e sincronização automática de odômetro).
-2. Módulo `fuel-logs` (registro de abastecimentos e cálculo automático de `km/L`).
-3. Módulo `expenses` (registro rápido de pedágios, estacionamentos, IPVA e seguro).
+1. ✅ Módulo `vehicles` (cadastro do carro e sincronização automática de odômetro).
+2. ✅ Módulo `fuel-logs` (registro de abastecimentos e cálculo automático de `km/L`).
+3. ✅ Módulo `expenses` (registro rápido de pedágios, estacionamentos, IPVA e seguro).
 
 ### Fase 3: Oficina, Preventivas e Alertas
-1. Módulo `schedules` (planos periódicos por tempo e km + seed de planos padrão).
-2. Módulo `maintenances` (histórico de oficina, peças com garantia, anexo de NF no Cloudflare R2 e baixa automática no agendamento preventivo).
-3. Cron Job diário + integração com **Novu** (In-App) e **n8n** para avisar quando uma revisão estiver próxima por tempo ou quilometragem.
+1. ✅ Módulo `schedules` (planos periódicos por tempo e km + seed de planos padrão).
+2. ✅ Módulo `maintenances` (histórico de oficina, peças com garantia, anexo de NF no Cloudflare R2 e baixa automática no agendamento preventivo).
+3. ✅ Cron Job diário + integração com **Novu** (In-App) e **n8n** para avisar quando uma revisão estiver próxima por tempo ou quilometragem.
 
 ### Fase 4: Migração do Histórico do Notes e Analytics
 1. ✅ Tela de importação (`/import`) para colar as anotações históricas do **Notes do iPhone** e convertê-las em `FuelLog` (um por dia citado, sem km e litros) e `MaintenanceRecord` (valor zero), com prévia editável. Despesas avulsas da nota não são importadas.
-2. Dashboard `analytics` com Custo Total de Propriedade (TCO), comparativo mensal por categoria e custo real por quilômetro rodado.
+2. ✅ Dashboard `analytics` com Custo Total de Propriedade (TCO), comparativo mensal por categoria e custo real por quilômetro rodado.
 

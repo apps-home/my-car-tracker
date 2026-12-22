@@ -7,11 +7,12 @@ import {
 } from '@/modules/expenses/domain/expense-category'
 import {
   type ConsumptionResult,
-  calculateConsumption
+  calculateConsumption,
+  calculateEthanolParity,
+  sumConsumption
 } from '@/modules/fuel-logs/domain/fuel-consumption'
 import type { FuelLog } from '@/modules/fuel-logs/domain/fuel-log.entity'
 import type { Maintenance } from '@/modules/maintenances/domain/maintenance.entity'
-import type { FuelType } from '@/modules/vehicles/domain/fuel-type'
 import type { Vehicle } from '@/modules/vehicles/domain/vehicle.entity'
 
 import {
@@ -25,12 +26,6 @@ import {
   type MonthlyCostItem,
   type MonthlyCostsSummary
 } from './analytics-types'
-
-const GASOLINE_TYPES: FuelType[] = [
-  'GASOLINE_COMMON',
-  'GASOLINE_ADDITIVE',
-  'GASOLINE_PREMIUM'
-]
 
 export interface CalculateOverviewInput {
   vehicle: Vehicle
@@ -55,7 +50,10 @@ export function calculateAnalyticsOverview({
   allMaintenances,
   range
 }: CalculateOverviewInput): AnalyticsOverview {
-  const consumptionMap = calculateConsumption(allFuelLogs)
+  const consumptionMap = calculateConsumption(
+    allFuelLogs,
+    vehicle.fuelTankCapacityLiters
+  )
 
   const fuelLogs = allFuelLogs.filter((item) => isInDateRange(item.date, range))
   const expenses = allExpenses.filter((item) => isInDateRange(item.date, range))
@@ -74,24 +72,19 @@ export function calculateAnalyticsOverview({
 
   let totalFuelLiters = 0
   let totalFuelReimbursed = 0
-  let closedDistanceKm = 0
-  let closedPeriodLiters = 0
-  let closedPeriodCost = 0
 
   for (const log of fuelLogs) {
     seriesTotals.fuel.amount += log.totalCost
     seriesTotals.fuel.count += 1
     totalFuelLiters += log.liters ?? 0
     totalFuelReimbursed += log.reimbursedAmount
-
-    const consumption = consumptionMap.get(log.id)
-
-    if (consumption && consumption.distanceDrivenKm !== null) {
-      closedDistanceKm += consumption.distanceDrivenKm
-      closedPeriodLiters += consumption.periodLiters ?? 0
-      closedPeriodCost += consumption.periodCost ?? 0
-    }
   }
+
+  const consumptionEntries = fuelLogs.map((fuelLog) => ({
+    fuelLog,
+    consumption: consumptionMap.get(fuelLog.id) as ConsumptionResult
+  }))
+  const periods = sumConsumption(consumptionEntries)
 
   const categoryTotals = new Map<
     ExpenseCategory,
@@ -184,7 +177,7 @@ export function calculateAnalyticsOverview({
     fuelLogs,
     expenses,
     maintenances,
-    closedDistanceKm,
+    closedDistanceKm: periods.distanceKm,
     range
   })
 
@@ -192,16 +185,6 @@ export function calculateAnalyticsOverview({
     distanceDrivenKm > 0 && totalCost > 0
       ? round(totalCost / distanceDrivenKm, 4)
       : null
-
-  const fuelCostPerKm =
-    closedDistanceKm > 0 ? round(closedPeriodCost / closedDistanceKm, 4) : null
-
-  const consumptionKmPerLiter =
-    closedPeriodLiters > 0
-      ? round(closedDistanceKm / closedPeriodLiters, 2)
-      : null
-
-  const ethanolParity = computeEthanolParity(fuelLogs, consumptionMap)
 
   const bySeries: CostSeriesBreakdown[] = COST_SERIES_KEYS.map((series) => {
     const amount = round(seriesTotals[series].amount, 2)
@@ -237,9 +220,10 @@ export function calculateAnalyticsOverview({
     monthlyAverageCost,
     distanceDrivenKm,
     totalCostPerKm,
-    fuelCostPerKm,
-    consumptionKmPerLiter,
-    ethanolParity,
+    fuelCostPerKm: periods.costPerKm,
+    consumptionKmPerLiter: periods.consumptionKmPerLiter,
+    isConsumptionEstimated: periods.isEstimated,
+    ethanolParity: calculateEthanolParity(consumptionEntries),
     totalFuelLiters: round(totalFuelLiters, 3),
     bySeries,
     byExpenseCategory,
@@ -414,40 +398,4 @@ function collectPriorOdometers(
     allExpenses.filter((item) => item.date < before),
     allMaintenances.filter((item) => item.date < before)
   )
-}
-
-function computeEthanolParity(
-  fuelLogs: FuelLog[],
-  consumptionMap: Map<string, ConsumptionResult>
-): number | null {
-  const ethanolKmPerL = averageKmPerLiterForTypes(
-    fuelLogs.filter((item) => item.fuelType === 'ETHANOL'),
-    consumptionMap
-  )
-  const gasolineKmPerL = averageKmPerLiterForTypes(
-    fuelLogs.filter((item) => GASOLINE_TYPES.includes(item.fuelType)),
-    consumptionMap
-  )
-
-  return ethanolKmPerL && gasolineKmPerL
-    ? round(ethanolKmPerL / gasolineKmPerL, 3)
-    : null
-}
-
-function averageKmPerLiterForTypes(
-  logs: FuelLog[],
-  consumptionMap: Map<string, ConsumptionResult>
-): number | null {
-  let distanceKm = 0
-  let liters = 0
-
-  for (const log of logs) {
-    const result = consumptionMap.get(log.id)
-    if (result && result.distanceDrivenKm !== null) {
-      distanceKm += result.distanceDrivenKm
-      liters += result.periodLiters ?? 0
-    }
-  }
-
-  return liters > 0 ? round(distanceKm / liters, 2) : null
 }

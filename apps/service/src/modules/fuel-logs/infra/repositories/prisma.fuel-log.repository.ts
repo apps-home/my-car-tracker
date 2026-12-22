@@ -92,6 +92,7 @@ export class PrismaFuelLogRepository implements FuelLogRepository {
             distanceDrivenKm: fuelLog.distanceDrivenKm,
             consumptionKmPerLiter: fuelLog.consumptionKmPerLiter,
             costPerKm: fuelLog.costPerKm,
+            isConsumptionEstimated: fuelLog.isConsumptionEstimated,
             updatedAt: fuelLog.updatedAt
           }
         })

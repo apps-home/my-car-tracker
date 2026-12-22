@@ -19,11 +19,13 @@ export class FuelLogMapper {
       sharedWith: fuelLog.sharedWith,
       netCost: fuelLog.netCost,
       isFullTank: fuelLog.isFullTank,
+      tankLevelPercent: fuelLog.tankLevelPercent,
       gasStationName: fuelLog.gasStationName,
       paymentMethod: fuelLog.paymentMethod,
       distanceDrivenKm: fuelLog.distanceDrivenKm,
       consumptionKmPerLiter: fuelLog.consumptionKmPerLiter,
       costPerKm: fuelLog.costPerKm,
+      isConsumptionEstimated: fuelLog.isConsumptionEstimated,
       notes: fuelLog.notes,
       createdAt: fuelLog.createdAt,
       updatedAt: fuelLog.updatedAt

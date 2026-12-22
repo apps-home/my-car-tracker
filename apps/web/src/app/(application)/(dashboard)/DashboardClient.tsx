@@ -244,7 +244,11 @@ export default function DashboardClient() {
                       ? `${formatDecimal(yearSummary.consumptionKmPerLiter)} km/L`
                       : '—'
                   }
-                  hint="Entre tanques cheios"
+                  hint={
+                    yearSummary?.isConsumptionEstimated
+                      ? 'Inclui estimativas pelo ponteiro'
+                      : 'Entre tanques cheios'
+                  }
                 />
                 <StatCard
                   icon={Fuel}

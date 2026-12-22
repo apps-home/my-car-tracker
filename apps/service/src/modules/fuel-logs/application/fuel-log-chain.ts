@@ -11,8 +11,11 @@ import type { FuelLog } from '../domain/fuel-log.entity'
  * Recalcula o consumo de todos os abastecimentos do veículo
  * e devolve os que mudaram (para gravar só esses).
  */
-export function recalculateChain(fuelLogs: FuelLog[]): FuelLog[] {
-  const results = calculateConsumption(fuelLogs)
+export function recalculateChain(
+  fuelLogs: FuelLog[],
+  tankCapacityLiters: number | null
+): FuelLog[] {
+  const results = calculateConsumption(fuelLogs, tankCapacityLiters)
 
   return fuelLogs.filter((fuelLog) => {
     const result = results.get(fuelLog.id)

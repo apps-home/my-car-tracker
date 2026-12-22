@@ -22,11 +22,15 @@ export interface FuelLog {
   sharedWith: string | null
   netCost: number
   isFullTank: boolean
+  /** Ponteiro depois de abastecer (0 a 100); vazio no tanque cheio ou sem leitura */
+  tankLevelPercent: number | null
   gasStationName: string | null
   paymentMethod: PaymentMethod | null
   distanceDrivenKm: number | null
   consumptionKmPerLiter: number | null
   costPerKm: number | null
+  /** Consumo estimado pelo nível do tanque, sem dois tanques cheios */
+  isConsumptionEstimated: boolean
   notes: string | null
   createdAt: string
   updatedAt: string
@@ -44,6 +48,7 @@ export interface CreateFuelLogDTO {
   reimbursedAmount?: number | null
   sharedWith?: string | null
   isFullTank?: boolean
+  tankLevelPercent?: number | null
   gasStationName?: string | null
   paymentMethod?: PaymentMethod | null
   notes?: string | null
@@ -89,6 +94,8 @@ export interface FuelTotals {
   distanceKm: number
   consumptionKmPerLiter: number | null
   costPerKm: number | null
+  /** O consumo e o custo por km incluem períodos estimados */
+  isConsumptionEstimated: boolean
 }
 
 export interface FuelTypeSummary extends FuelTotals {

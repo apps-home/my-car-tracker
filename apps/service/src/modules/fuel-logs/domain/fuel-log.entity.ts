@@ -25,17 +25,25 @@ export interface FuelLogProps {
   reimbursedAmount?: number
   sharedWith?: string | null
   isFullTank: boolean
+  /** Ponteiro depois de abastecer (0 a 100); vazio no tanque cheio ou sem leitura */
+  tankLevelPercent?: number | null
   gasStationName: string | null
   paymentMethod: PaymentMethod | null
   distanceDrivenKm: number | null
   consumptionKmPerLiter: number | null
   costPerKm: number | null
+  /** O consumo gravado veio do nível do tanque */
+  isConsumptionEstimated?: boolean
   notes: string | null
   createdAt: Date
   updatedAt: Date
 }
 
-type DerivedField = 'distanceDrivenKm' | 'consumptionKmPerLiter' | 'costPerKm'
+type DerivedField =
+  | 'distanceDrivenKm'
+  | 'consumptionKmPerLiter'
+  | 'costPerKm'
+  | 'isConsumptionEstimated'
 
 export type UpdateFuelLogProps = Partial<
   Omit<
@@ -53,7 +61,9 @@ export class FuelLog {
     this._props = {
       ...props,
       reimbursedAmount: props.reimbursedAmount ?? 0,
-      sharedWith: props.sharedWith ?? null
+      sharedWith: props.sharedWith ?? null,
+      tankLevelPercent: props.tankLevelPercent ?? null,
+      isConsumptionEstimated: props.isConsumptionEstimated ?? false
     }
   }
 
@@ -75,11 +85,13 @@ export class FuelLog {
         reimbursedAmount: data.reimbursedAmount ?? 0,
         sharedWith: data.sharedWith ?? null,
         isFullTank: data.isFullTank ?? true,
+        tankLevelPercent: data.tankLevelPercent ?? null,
         gasStationName: data.gasStationName ?? null,
         paymentMethod: data.paymentMethod ?? null,
         distanceDrivenKm: null,
         consumptionKmPerLiter: null,
         costPerKm: null,
+        isConsumptionEstimated: false,
         notes: data.notes ?? null,
         createdAt: now,
         updatedAt: now
@@ -120,7 +132,8 @@ export class FuelLog {
     const changed =
       this._props.distanceDrivenKm !== result.distanceDrivenKm ||
       this._props.consumptionKmPerLiter !== result.consumptionKmPerLiter ||
-      this._props.costPerKm !== result.costPerKm
+      this._props.costPerKm !== result.costPerKm ||
+      this._props.isConsumptionEstimated !== result.isEstimated
 
     if (changed) {
       this._props = {
@@ -128,6 +141,7 @@ export class FuelLog {
         distanceDrivenKm: result.distanceDrivenKm,
         consumptionKmPerLiter: result.consumptionKmPerLiter,
         costPerKm: result.costPerKm,
+        isConsumptionEstimated: result.isEstimated,
         updatedAt: new Date()
       }
     }
@@ -183,6 +197,21 @@ export class FuelLog {
       throw new PayloadError('isFullTank must be a boolean')
     }
 
+    const tankLevelPercent = props.isFullTank
+      ? null
+      : (props.tankLevelPercent ?? null)
+
+    if (
+      tankLevelPercent !== null &&
+      (!Number.isInteger(tankLevelPercent) ||
+        tankLevelPercent < 0 ||
+        tankLevelPercent > 100)
+    ) {
+      throw new PayloadError(
+        'tankLevelPercent must be an integer between 0 and 100'
+      )
+    }
+
     return {
       ...props,
       date,
@@ -191,6 +220,8 @@ export class FuelLog {
       totalCost,
       reimbursedAmount,
       sharedWith: props.sharedWith?.trim() || null,
+      tankLevelPercent,
+      isConsumptionEstimated: props.isConsumptionEstimated ?? false,
       gasStationName: props.gasStationName?.trim() || null,
       notes: props.notes?.trim() || null
     }
@@ -252,6 +283,10 @@ export class FuelLog {
     return this._props.isFullTank
   }
 
+  get tankLevelPercent(): number | null {
+    return this._props.tankLevelPercent
+  }
+
   get gasStationName(): string | null {
     return this._props.gasStationName
   }
@@ -270,6 +305,10 @@ export class FuelLog {
 
   get costPerKm(): number | null {
     return this._props.costPerKm
+  }
+
+  get isConsumptionEstimated(): boolean {
+    return this._props.isConsumptionEstimated
   }
 
   get notes(): string | null {

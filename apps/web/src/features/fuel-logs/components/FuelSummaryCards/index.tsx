@@ -51,8 +51,8 @@ export function FuelSummaryCards({
         }
         hint={
           summary.distanceKm > 0
-            ? `${formatKm(summary.distanceKm)} medidos`
-            : 'Precisa de 2 tanques cheios'
+            ? `${formatKm(summary.distanceKm)} ${summary.isConsumptionEstimated ? 'com estimativa' : 'medidos'}`
+            : 'Informe o ponteiro ao abastecer'
         }
       />
       <StatCard
@@ -61,7 +61,11 @@ export function FuelSummaryCards({
         value={
           summary.costPerKm !== null ? formatCurrency(summary.costPerKm) : '—'
         }
-        hint="Só combustível"
+        hint={
+          summary.isConsumptionEstimated
+            ? 'Só combustível, estimado'
+            : 'Só combustível'
+        }
       />
       <StatCard
         icon={Droplet}

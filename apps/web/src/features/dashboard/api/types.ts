@@ -52,6 +52,7 @@ export interface AnalyticsOverview {
   totalCostPerKm: number | null
   fuelCostPerKm: number | null
   consumptionKmPerLiter: number | null
+  isConsumptionEstimated: boolean
   ethanolParity: number | null
   totalFuelLiters: number
   bySeries: CostSeriesBreakdown[]

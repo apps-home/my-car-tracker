@@ -10,6 +10,7 @@ import {
   IsPositive,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   Min
 } from 'class-validator'
@@ -63,6 +64,12 @@ export class CreateFuelLogDTO {
   @IsOptional()
   @IsBoolean()
   isFullTank?: boolean
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  tankLevelPercent?: number | null
 
   @IsOptional()
   @IsString()

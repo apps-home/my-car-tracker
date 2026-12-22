@@ -18,6 +18,8 @@ export interface CreateFuelLogPayload {
   /** Quem ajudou na divisão (ex.: "Pai, Mãe", "Annalik") */
   sharedWith?: string | null
   isFullTank?: boolean
+  /** Ponteiro depois de abastecer (0 a 100), para estimar o consumo sem tanque cheio */
+  tankLevelPercent?: number | null
   gasStationName?: string | null
   paymentMethod?: PaymentMethod | null
   notes?: string | null

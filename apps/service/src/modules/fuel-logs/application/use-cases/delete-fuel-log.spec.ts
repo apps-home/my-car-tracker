@@ -1,6 +1,7 @@
 import { faker } from '@faker-js/faker'
 import { makeFuelLog } from '@test/factories/make-fuel-log'
 import { InMemoryFuelLogRepository } from '@test/repositories/in-memory-fuel-log.repository'
+import { InMemoryVehicleRepository } from '@test/repositories/in-memory-vehicle.repository'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { FuelLogNotFoundError } from '../errors/fuel-log-not-found.error'
@@ -14,7 +15,10 @@ describe('DeleteFuelLogUseCase', () => {
 
   beforeEach(() => {
     fuelLogRepository = new InMemoryFuelLogRepository()
-    sut = new DeleteFuelLogUseCase(fuelLogRepository)
+    sut = new DeleteFuelLogUseCase(
+      fuelLogRepository,
+      new InMemoryVehicleRepository()
+    )
   })
 
   function existingLog(odometerKm: number, date: string) {

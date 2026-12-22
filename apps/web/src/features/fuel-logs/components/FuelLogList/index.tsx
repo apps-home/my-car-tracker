@@ -18,6 +18,7 @@ import { formatDecimal, formatKm } from '@/shared/utils/format-number'
 import { MONTH_NAMES } from '@/shared/utils/month-names'
 
 import type { FuelLog } from '../../api/types'
+import { formatTankLevel } from '../../utils/tank-level'
 
 interface FuelLogListProps {
   fuelLogs: FuelLog[]
@@ -113,7 +114,13 @@ function FuelLogItem({
           {isImported ? (
             <Badge variant="secondary">Importado · sem km</Badge>
           ) : (
-            !fuelLog.isFullTank && <Badge variant="secondary">Parcial</Badge>
+            !fuelLog.isFullTank && (
+              <Badge variant="secondary">
+                Parcial
+                {fuelLog.tankLevelPercent !== null &&
+                  ` · ${formatTankLevel(fuelLog.tankLevelPercent)}`}
+              </Badge>
+            )
           )}
           {fuelLog.reimbursedAmount > 0 && (
             <Badge variant="secondary">Dividido</Badge>
@@ -197,9 +204,11 @@ function Consumption({
   return (
     <div className={className}>
       <span className="font-semibold text-primary text-sm tabular-nums">
+        {fuelLog.isConsumptionEstimated && '≈ '}
         {formatDecimal(fuelLog.consumptionKmPerLiter)} km/L
       </span>
       <span className="text-muted-foreground text-xs">
+        {fuelLog.isConsumptionEstimated && 'Estimado · '}
         {formatKm(fuelLog.distanceDrivenKm ?? 0)}
         {fuelLog.costPerKm !== null &&
           ` · ${formatCurrency(fuelLog.costPerKm)}/km`}

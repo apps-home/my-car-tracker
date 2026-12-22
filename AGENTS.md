@@ -28,7 +28,7 @@ my-car-tracker/
 │   ├── config/                 # Shared TS configuration (@my-car-tracker/config)
 │   ├── env/                    # Environment variable schemas (@my-car-tracker/env)
 │   ├── lib-auth/               # Better Auth: createAuth, Next helpers, React client, NestJS guard (git submodule: @lib/auth)
-│   ├── lib-my-car-tracker-db/  # Schema, migrations and Prisma client (@lib/my-car-tracker-db; becomes a git submodule)
+│   ├── lib-my-car-tracker-db/  # Schema, migrations and Prisma client (git submodule: @lib/my-car-tracker-db)
 │   └── lib-ui/                 # Design system tokens + shadcn components (git submodule: @lib/ui)
 ├── docs/CONCEPT.md             # Concept, schema, business rules and roadmap
 ├── .github/workflows/          # deploy-service.yml, deploy-web.yml, sync-development-db.yml

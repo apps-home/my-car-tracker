@@ -52,7 +52,8 @@ export function useUpdateVehicle() {
     mutationFn: ({ id, dto }: { id: string; dto: UpdateVehicleDTO }) =>
       updateVehicle(id, dto),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [VEHICLES_QUERY_KEY] })
+      // A capacidade do tanque muda o consumo estimado de abastecimentos e análises
+      queryClient.invalidateQueries()
       toast.success('Veículo atualizado com sucesso!')
     },
     onError: (error: any) => {
