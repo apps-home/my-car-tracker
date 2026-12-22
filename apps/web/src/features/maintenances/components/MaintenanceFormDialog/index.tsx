@@ -46,6 +46,8 @@ interface ItemRow {
   key: string
   scheduleId: string | null
   name: string
+  brand: string
+  partNumber: string
   quantity: string
   unitPrice: string
   warrantyMonths: string
@@ -67,6 +69,8 @@ function newRow(override: Partial<ItemRow> = {}): ItemRow {
     key: crypto.randomUUID(),
     scheduleId: null,
     name: '',
+    brand: '',
+    partNumber: '',
     quantity: '1',
     unitPrice: '',
     warrantyMonths: '',
@@ -146,6 +150,8 @@ function MaintenanceForm({
         newRow({
           scheduleId: item.scheduleId,
           name: item.name,
+          brand: item.brand ?? '',
+          partNumber: item.partNumber ?? '',
           quantity: toDecimalInput(item.quantity, 2),
           unitPrice: toCurrencyInput(item.unitPrice),
           warrantyMonths: item.warrantyMonths ? String(item.warrantyMonths) : ''
@@ -205,7 +211,11 @@ function MaintenanceForm({
 
     const odometer = Number(odometerKm.replace(/\D/g, ''))
     const filled = items.filter(
-      (item) => item.name.trim() || parseValue(item.unitPrice) > 0
+      (item) =>
+        item.name.trim() ||
+        item.brand.trim() ||
+        item.partNumber.trim() ||
+        parseValue(item.unitPrice) > 0
     )
 
     if (!title.trim()) {
@@ -246,6 +256,8 @@ function MaintenanceForm({
       items: filled.map((item) => ({
         scheduleId: item.scheduleId,
         name: item.name.trim(),
+        brand: item.brand.trim() || null,
+        partNumber: item.partNumber.trim() || null,
         quantity: parseDecimal(item.quantity) ?? 1,
         unitPrice: parseValue(item.unitPrice),
         warrantyMonths: Number(item.warrantyMonths) || null
@@ -362,7 +374,7 @@ function MaintenanceForm({
               variant="ghost"
               size="icon-sm"
               aria-label="Remover item"
-              className="sm:order-last"
+              className="sm:col-start-5 sm:row-start-1"
               onClick={() =>
                 setItems((prev) =>
                   prev.length === 1
@@ -405,6 +417,28 @@ function MaintenanceForm({
                   updateItem(item.key, {
                     warrantyMonths: e.target.value.replace(/\D/g, '')
                   })
+                }
+                className="text-xs"
+              />
+            </div>
+            <div className="col-span-full grid grid-cols-2 gap-2">
+              <Input
+                aria-label="Marca"
+                placeholder="Marca (opcional)"
+                maxLength={80}
+                value={item.brand}
+                onChange={(e) =>
+                  updateItem(item.key, { brand: e.target.value })
+                }
+                className="text-xs"
+              />
+              <Input
+                aria-label="Código da peça"
+                placeholder="Código (opcional)"
+                maxLength={80}
+                value={item.partNumber}
+                onChange={(e) =>
+                  updateItem(item.key, { partNumber: e.target.value })
                 }
                 className="text-xs"
               />

@@ -61,6 +61,11 @@ export function ExpenseList({
                 {expense.paymentMethod &&
                   ` · ${PAYMENT_METHOD_LABELS[expense.paymentMethod]}`}
               </p>
+              {expense.notes && (
+                <p className="break-words text-muted-foreground text-xs">
+                  {expense.notes}
+                </p>
+              )}
             </div>
             <span className="font-semibold text-sm tabular-nums">
               {formatCurrency(expense.amount)}

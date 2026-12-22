@@ -170,6 +170,12 @@ function MaintenanceItem({
                 {item.brand && (
                   <span className="text-muted-foreground"> · {item.brand}</span>
                 )}
+                {item.partNumber && (
+                  <span className="text-muted-foreground">
+                    {' '}
+                    · {item.partNumber}
+                  </span>
+                )}
               </span>
               {item.warrantyUntil && (
                 <span className="flex items-center gap-1 text-muted-foreground text-xs">

@@ -169,6 +169,11 @@ function ExpenseForm({
   const [paymentMethod, setPaymentMethod] = useState<string>(
     source?.paymentMethod ?? NO_PAYMENT
   )
+  const [notes, setNotes] = useState(
+    relaunchOf && !expense
+      ? bumpYears(relaunchOf.notes ?? '')
+      : (expense?.notes ?? '')
+  )
 
   const { data: suggestions = [] } = useExpenseSuggestions(
     source ? null : { vehicleId: vehicle.id }
@@ -225,7 +230,8 @@ function ExpenseForm({
       locationOrRoute: locationOrRoute.trim() || null,
       odometerKm: odometer,
       paymentMethod:
-        paymentMethod === NO_PAYMENT ? null : (paymentMethod as PaymentMethod)
+        paymentMethod === NO_PAYMENT ? null : (paymentMethod as PaymentMethod),
+      notes: notes.trim() || null
     }
 
     try {
@@ -335,6 +341,15 @@ function ExpenseForm({
           placeholder={String(vehicle.currentOdometerKm)}
           value={odometerKm}
           onChange={(e) => setOdometerKm(e.target.value)}
+        />
+      </FormField>
+      <FormField id="expense-notes" label="Observações" className="col-span-2">
+        <Input
+          id="expense-notes"
+          placeholder="Opcional"
+          maxLength={1000}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
         />
       </FormField>
       <Button type="submit" disabled={isPending} className="col-span-2">
